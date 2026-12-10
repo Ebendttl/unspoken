@@ -94,6 +94,7 @@ app.whenReady().then(async () => {
     minHeight: 600,
     backgroundColor: '#0b0c10',
     title: 'Unspoken',
+    icon: path.join(__dirname, 'assets', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

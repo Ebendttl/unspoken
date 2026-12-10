@@ -73,6 +73,19 @@ input {
   letter-spacing: -0.01em;
 }
 
+/* The mark's flat line sits on the wordmark's baseline (it is 17% of the way up the artwork). */
+.wordmark .mark {
+  height: 18px;
+  margin-right: 10px;
+  vertical-align: calc(-0.17 * 18px);
+}
+
+.consent-mark {
+  display: block;
+  height: 30px;
+  margin-bottom: 28px;
+}
+
 .wordmark span {
   margin-left: 14px;
   font: 400 13px/1 var(--sans);
