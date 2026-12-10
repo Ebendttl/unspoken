@@ -14,6 +14,7 @@
       <p class="wordmark"><img class="mark" src="../../assets/mark.svg" alt="" />Unspoken <span>Your AI hears what you don't say.</span></p>
       <div class="bar-actions">
         <p id="status" class="status" data-on="false">Paused</p>
+        <button id="btn-pause-hour" class="link" hidden>Pause for an hour</button>
         <button id="btn-toggle" class="button">Start sensing</button>
       </div>
     </header>
@@ -29,6 +30,7 @@
             <span id="word-strain" class="word">steady</span>
             <span id="word-tired" class="word">rested</span>
           </p>
+          <p id="why" class="why"></p>
           <p class="told"><span>Your AI is told:</span> <em id="guidance">Work as normal.</em></p>
           <div id="learning" class="learning" hidden>
             <div class="track"><div id="learning-bar"></div></div>
@@ -52,21 +54,27 @@
 
         <section class="reads">
           <h2>Read by your AI</h2>
-          <ol id="access-log"><li class="empty">No assistant has asked yet.</li></ol>
+          <ol id="access-log">
+            <li class="empty">No assistant has asked yet. Each time one does, you'll see it here, with exactly what it was told.</li>
+          </ol>
         </section>
 
         <section class="more">
-          <div class="tabs" role="tablist">
-            <button role="tab" class="tab" aria-selected="true" aria-controls="panel-connect" id="tab-connect">Connect</button>
-            <button role="tab" class="tab" aria-selected="false" aria-controls="panel-numbers" id="tab-numbers">Your numbers</button>
-            <button role="tab" class="tab" aria-selected="false" aria-controls="panel-demo" id="tab-demo">Demo</button>
+          <div class="tabs" role="tablist" aria-label="More">
+            <button role="tab" class="tab" aria-selected="true" aria-controls="panel-assistants" id="tab-assistants">Assistants</button>
+            <button role="tab" class="tab" aria-selected="false" aria-controls="panel-numbers" id="tab-numbers" tabindex="-1">Your numbers</button>
+            <button role="tab" class="tab" aria-selected="false" aria-controls="panel-demo" id="tab-demo" tabindex="-1">Demo</button>
           </div>
 
-          <div role="tabpanel" id="panel-connect" class="panel" aria-labelledby="tab-connect">
-            <p>Paste this into a terminal to connect Claude Code.</p>
-            <pre id="cmd-claude"></pre>
-            <button id="btn-copy" class="button quiet">Copy command</button>
-            <p class="fine">Other assistants: <code id="mcp-url"></code> with your token as a Bearer header.</p>
+          <div role="tabpanel" id="panel-assistants" class="panel" aria-labelledby="tab-assistants">
+            <ul id="claude-homes" class="homes"></ul>
+            <ul id="assistant-list" class="assistants"></ul>
+            <button id="btn-add-assistant" class="link">Connect another assistant</button>
+            <div id="new-assistant" class="new-assistant" hidden>
+              <p class="fine">Give your assistant this address and key. The key is shown once.</p>
+              <pre id="new-assistant-details"></pre>
+              <button id="btn-copy-details" class="button quiet">Copy</button>
+            </div>
           </div>
 
           <div role="tabpanel" id="panel-numbers" class="panel" aria-labelledby="tab-numbers" hidden>
@@ -102,9 +110,17 @@
       </aside>
     </main>
 
-    <div class="consent" id="consent">
-      <div class="consent-body">
-        <img class="consent-mark" src="../../assets/mark.svg" alt="Unspoken" />
+    <svg id="link" class="link-layer" aria-hidden="true"></svg>
+
+    <div class="onboarding" id="onboarding" hidden>
+      <ol class="steps" aria-label="Setting up Unspoken">
+        <li data-step="letter">Consent</li>
+        <li data-step="learn">Your usual</li>
+        <li data-step="connect">Your AI</li>
+      </ol>
+
+      <section class="step" data-step="letter">
+        <img class="step-mark" src="../../assets/mark.svg" alt="Unspoken" />
         <h2>Before Unspoken looks at you</h2>
         <p class="lede">
           Unspoken watches for a few things through your webcam: your pulse, how often you blink,
@@ -112,17 +128,37 @@
           <em>on a call</em> or <em>strained</em>, so the AI assistants you connect can adapt to you.
         </p>
         <ul class="promises">
+          <li><strong>No account, ever.</strong> Nothing to sign up for. Unspoken lives on this computer.</li>
           <li><strong>Assistants get words, not numbers.</strong> Your pulse never leaves this computer.</li>
           <li><strong>You see every read.</strong> Each time an assistant asks, it's listed in the app.</li>
           <li><strong>Nothing is kept.</strong> No video, no images, no history. SDK telemetry is off.</li>
-          <li><strong>Only your assistants can ask.</strong> They need your token, and web pages are refused.</li>
           <li><strong>It's not medical.</strong> Rough signals for a better conversation, nothing more.</li>
         </ul>
-        <div class="consent-actions">
+        <div class="step-actions">
           <button id="btn-consent" class="button">Turn on my camera</button>
           <button id="btn-no-camera" class="link">Look around first</button>
         </div>
-      </div>
+      </section>
+
+      <section class="step" data-step="learn" hidden>
+        <h2>Let me learn your usual</h2>
+        <p class="lede">About a minute and a half. Read, work or just breathe as you normally would. Everyone's resting pulse and blink rate are different, so Unspoken only ever compares you with you.</p>
+        <div class="track wide"><div id="onboard-bar"></div></div>
+        <p id="onboard-time" class="fine"></p>
+        <div class="step-actions">
+          <button id="btn-learn-skip" class="link">Keep learning in the background</button>
+        </div>
+      </section>
+
+      <section class="step" data-step="connect" hidden>
+        <h2>Connect your AI</h2>
+        <p class="lede">Unspoken can set up Claude Code for you: it adds Unspoken as a tool and a small hook that passes your state along with each message. Your settings are backed up first, and you can disconnect any time.</p>
+        <ul id="onboard-homes" class="homes"></ul>
+        <p id="onboard-none" class="fine" hidden>Claude Code isn't set up on this computer yet. You can connect any assistant that speaks MCP later, from the Assistants tab.</p>
+        <div class="step-actions">
+          <button id="btn-finish" class="button">Done</button>
+        </div>
+      </section>
     </div>
 
     <script src="../../dist/app.js"></script>

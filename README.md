@@ -30,7 +30,26 @@ Unspoken's MCP server gives assistants two tools and a short set of instructions
 - `wait_until_available`: waits until you're back at your screen and off a call, so the assistant
   doesn't interrupt you.
 
-For Claude Code there's also a hook that adds your state to every message automatically.
+For Claude Code there's also a hook that adds your state to every message automatically, so
+Claude adapts without having to ask.
+
+## Using it
+
+- **No account, ever.** Unspoken lives on your computer; there's nothing to sign up for.
+- **First run** walks you through consent, learning your usual (about 90 seconds), and connecting
+  your AI. *Connect* sets up Claude Code for you (on this computer, or inside WSL when Unspoken
+  runs on Windows): it adds Unspoken's MCP server and an HTTP prompt hook, after backing up your
+  settings. *Disconnect* removes exactly what it added.
+- **Every assistant gets its own key.** The Assistants tab lists them with when each last asked,
+  and *Revoke* cuts one off without touching the others.
+- **Every read is visible.** A thread of light runs from the aura to *Read by your AI*, with what
+  the assistant was told.
+- **Why?** Under your state, Unspoken shows the reason in your own numbers (for example *pulse 82,
+  your usual 70*). That line never leaves the app.
+- **It stays out of the way.** Closing the window keeps Unspoken in the tray, whose icon changes
+  with your state, and shows a small always-on-top pill with one word and a dot that beats with
+  your pulse. Pause from the tray, the pill, the header (*Pause for an hour*), or anywhere with
+  `Ctrl+Alt+U`.
 
 ## Run it
 
@@ -52,20 +71,22 @@ claude mcp add --transport http unspoken http://127.0.0.1:7341/mcp --header "Aut
 
 Any other MCP client works the same way: Streamable HTTP, plus the `Authorization` header.
 
-### Claude Code hook (optional)
+### Claude Code hook
 
-To give Claude your state with every prompt, add this to `.claude/settings.json` and set
-`UNSPOKEN_TOKEN` in your environment:
+*Connect* in the app sets this up for you. By hand, add an HTTP hook to `~/.claude/settings.json`
+with the key from the Assistants tab:
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "node /path/to/unspoken/hooks/claude-code-context.js" }] }
+      { "hooks": [{ "type": "http", "url": "http://127.0.0.1:7341/hook", "headers": { "Authorization": "Bearer <key>" }, "timeout": 3 }] }
     ]
   }
 }
 ```
+
+`hooks/claude-code-context.js` does the same as a command hook, for tools without HTTP hooks.
 
 ### Settings
 
@@ -74,7 +95,7 @@ To give Claude your state with every prompt, add this to `.claude/settings.json`
 | `PRESAGE_API_KEY` | | Your SmartSpectra API key |
 | `UNSPOKEN_PORT` | `7341` | MCP server port |
 | `UNSPOKEN_HOST` | `127.0.0.1` | Interface to listen on |
-| `UNSPOKEN_TOKEN` | generated once and saved | Token assistants must send |
+| `UNSPOKEN_DEMO` | | JSON to start in a forced state, e.g. `{"onCall":true}` |
 
 ### WSL2
 

@@ -58,13 +58,27 @@ input {
 
 /* Bar ---------------------------------------------------------------- */
 
+/* The bar is the window's title bar: it drags the window, and leaves room on the
+   right for the system's window buttons (Windows/Linux) or on the left (macOS). */
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 18px 32px;
+  height: 56px;
+  padding: 0 calc(100vw - env(titlebar-area-width, 100vw) + 24px) 0 32px;
   border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+body[data-platform='mac'] .bar {
+  padding-left: 88px;
+  padding-right: 24px;
+}
+
+.bar button {
+  -webkit-app-region: no-drag;
 }
 
 .wordmark {
@@ -80,7 +94,7 @@ input {
   vertical-align: calc(-0.17 * 18px);
 }
 
-.consent-mark {
+.step-mark {
   display: block;
   height: 30px;
   margin-bottom: 28px;
@@ -526,34 +540,205 @@ select {
   padding: 4px 8px;
 }
 
-/* Consent ------------------------------------------------------------ */
+/* Why, in the user's own numbers (local only) --------------------------- */
 
-.consent {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  padding: 48px;
-  background:
-    radial-gradient(26% 34% at 78% 42%, rgba(255, 214, 170, 0.32), transparent 70%),
-    radial-gradient(55% 70% at 78% 42%, rgba(233, 168, 107, 0.26), transparent 72%),
-    var(--ground);
-  overflow-y: auto;
+.why {
+  margin: -14px 0 22px;
+  min-height: 1.5em;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 
-.consent[hidden] {
+.why:empty {
   display: none;
 }
 
-.consent-body {
+/* Live link: a thread of lamplight from the aura to a new read ------------ */
+
+.link-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.link-layer path {
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 6px rgba(233, 168, 107, 0.9));
+}
+
+.link-layer .bead {
+  fill: #fff1df;
+  filter: drop-shadow(0 0 8px var(--lamp)) drop-shadow(0 0 16px rgba(233, 168, 107, 0.8));
+}
+
+/* Assistants ----------------------------------------------------------- */
+
+.homes,
+.assistants {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.homes li,
+.assistants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.homes .where,
+.assistants .where {
+  color: var(--ink-soft);
+}
+
+.connected {
+  color: var(--sage);
+}
+
+.homes .button {
+  padding: 6px 14px;
+}
+
+.new-assistant {
+  margin-top: 10px;
+}
+
+/* Onboarding: consent, learning your usual, connecting your AI ---------- */
+
+.onboarding {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 72px 64px 48px;
+  /* Darker on the left for reading; the live aura shows through on the right. */
+  background: linear-gradient(90deg, var(--ground) 0%, var(--ground) 42%, rgba(30, 25, 21, 0.55) 70%, rgba(30, 25, 21, 0.2) 100%);
+  overflow-y: auto;
+  -webkit-app-region: drag;
+}
+
+.onboarding[hidden] {
+  display: none;
+}
+
+/* During onboarding only the aura stays, filling the window behind the steps. */
+body[data-onboarding] .layout {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+
+body[data-onboarding] .side,
+body[data-onboarding] .now,
+body[data-onboarding] .bar > * {
+  visibility: hidden;
+}
+
+body[data-onboarding] .bar {
+  border-bottom-color: transparent;
+}
+
+.onboarding button,
+.onboarding a {
+  -webkit-app-region: no-drag;
+}
+
+.steps {
+  position: absolute;
+  top: 22px;
+  left: 64px;
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.steps li {
+  counter-increment: step;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.steps li[data-state='current'] {
+  color: var(--ink);
+}
+
+.steps li[data-state='current']::before {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+
+.steps li[data-state='done']::before {
+  content: '';
+  background: var(--sage);
+  border-color: var(--sage);
+  transform: scale(0.45);
+}
+
+.step {
   max-width: 600px;
   animation: swap 0.9s var(--ease);
 }
 
-.consent h2 {
+.step[hidden] {
+  display: none;
+}
+
+.step h2 {
   margin: 0 0 18px;
   font: 300 46px/1.08 var(--serif);
   letter-spacing: -0.018em;
+}
+
+.track.wide {
+  max-width: 420px;
+  margin: 8px 0 10px;
+}
+
+#onboard-bar {
+  height: 100%;
+  width: 0;
+  background: var(--lamp);
+  transition: width 1s linear;
+}
+
+.step .homes {
+  max-width: 460px;
+  margin-bottom: 26px;
+}
+
+.step .homes li {
+  font-size: 15px;
+  padding: 12px 0;
 }
 
 .lede {
@@ -576,10 +761,100 @@ select {
   font-weight: 600;
 }
 
-.consent-actions {
+.step-actions {
   display: flex;
   align-items: center;
   gap: 22px;
+}
+
+/* Mini window ---------------------------------------------------------- */
+
+.mini-body {
+  background: transparent;
+  display: block;
+  overflow: hidden;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin: 4px;
+  padding: 0 10px 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(30, 25, 21, 0.94);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.pill-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  animation: beat 1s ease-out infinite;
+}
+
+.pill-dot[data-tone='sage'] {
+  background: var(--sage);
+  box-shadow: 0 0 12px var(--sage);
+}
+
+.pill-dot[data-tone='lamp'] {
+  background: var(--lamp);
+  box-shadow: 0 0 12px var(--lamp);
+}
+
+.pill-dot[data-tone='ember'] {
+  background: var(--ember);
+  box-shadow: 0 0 12px var(--ember);
+}
+
+.pill-dot[data-tone='dusk'] {
+  background: var(--dusk);
+  box-shadow: 0 0 12px var(--dusk);
+}
+
+.pill-dot[data-tone='idle'] {
+  animation: none;
+  opacity: 0.5;
+}
+
+@keyframes beat {
+  0% {
+    transform: scale(1.25);
+  }
+  30%,
+  100% {
+    transform: scale(0.85);
+  }
+}
+
+.pill-word {
+  flex: 1;
+  font: italic 300 19px/1 var(--serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-button {
+  -webkit-app-region: no-drag;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pill-button:hover {
+  color: var(--ink);
+  background: var(--raised);
 }
 
 @media (prefers-reduced-motion: reduce) {

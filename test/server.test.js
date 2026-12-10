@@ -20,7 +20,7 @@ let server;
 let base;
 
 before(async () => {
-  server = await startServer({ port: 0, token: TOKEN, getState: () => shared, onAccess: (e) => accesses.push(e) });
+  server = await startServer({ port: 0, authorize: (t) => (t === TOKEN ? 'Test assistant' : null), getState: () => shared, onAccess: (e) => accesses.push(e) });
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
@@ -57,6 +57,23 @@ test('wait_until_available returns once the user is free', async () => {
   const result = await client.callTool({ name: 'wait_until_available', arguments: { timeout_seconds: 10 } });
   assert.equal(JSON.parse(result.content[0].text).available, true);
   await client.close();
+});
+
+test('the Claude Code hook endpoint returns the state as additional context', async () => {
+  const res = await fetch(`${base}/hook`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'hi' }),
+  });
+  const body = await res.json();
+  assert.equal(body.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+  assert.match(body.hookSpecificOutput.additionalContext, /Unspoken, with the user's consent/);
+  assert.ok(accesses.some((a) => a.tool === 'hook' && a.client === 'Test assistant'));
+});
+
+test('a revoked or unknown token is refused', async () => {
+  const res = await fetch(`${base}/state`, { headers: { Authorization: 'Bearer not-a-real-token' } });
+  assert.equal(res.status, 401);
 });
 
 test('requests without the token are refused', async () => {

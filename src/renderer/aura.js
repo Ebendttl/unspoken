@@ -49,6 +49,17 @@ export class Aura {
     this.blinkUntil = performance.now() + 140;
   }
 
+  /** A brief brightening when an assistant reads the user's state. */
+  ping() {
+    this.pingAt = performance.now();
+  }
+
+  /** Where the aura's centre is, in page coordinates (for the live link). */
+  centre() {
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: rect.left + rect.width * 0.62, y: rect.top + rect.height * 0.4 };
+  }
+
   resize() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const { width, height } = this.canvas.getBoundingClientRect();
@@ -77,7 +88,7 @@ export class Aura {
 
   targets() {
     const s = this.state;
-    if (!s || s.learning) return { warmth: 0, dusk: 0, size: 0.9, light: 0.45 };
+    if (!s || s.learning) return { warmth: 0, dusk: 0, size: 0.9, light: 0.6 };
     if (s.away) return { warmth: 0, dusk: 0.2, size: 0.75, light: 0.28 };
     return {
       warmth: s.strain === 'high' ? 1 : s.strain === 'elevated' ? 0.55 : 0,
@@ -126,7 +137,9 @@ export class Aura {
     core = mix(core, COLORS.dusk, c.dusk * 0.8);
     const halo = mix(core, COLORS.lamp, 0.4);
 
-    const dim = now < this.blinkUntil ? 0.55 : 1;
+    const sincePing = this.pingAt ? now - this.pingAt : Infinity;
+    const lift = sincePing < 900 ? 1 + 0.45 * Math.sin((sincePing / 900) * Math.PI) : 1;
+    const dim = (now < this.blinkUntil ? 0.55 : 1) * lift;
     const t = still ? 0 : now / 1000;
     const cx = w * (0.62 + 0.03 * Math.sin(t * 0.13));
     const cy = h * (0.4 + 0.03 * Math.cos(t * 0.11));

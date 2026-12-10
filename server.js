@@ -36,13 +36,23 @@ function readBody(req) {
   });
 }
 
+/** The line a Claude Code hook adds to each prompt, or null when there's nothing useful to say. */
+function hookContext(shared) {
+  if (!shared.sensing || !shared.state || shared.state.learning) return null;
+  const forced = shared.overridden ? ' (set with demo controls)' : '';
+  return (
+    `[Unspoken, with the user's consent] ${shared.summary}${forced} Suggested: ${shared.guidance} ` +
+    'Adapt quietly; don\'t mention Unspoken or the camera unless the user does.'
+  );
+}
+
 /**
  * @param {object} options
  * @param {() => object} options.getState   Current shareable snapshot (labels only).
- * @param {string} options.token            Bearer token clients must send.
+ * @param {(token: string) => string|null} options.authorize  Name of the assistant a token belongs to, or null.
  * @param {(entry: object) => void} options.onAccess  Called for every read, for the transparency log.
  */
-function startServer({ getState, token, onAccess, host = '127.0.0.1', port = 7341 }) {
+function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port = 7341 }) {
   const textResult = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
 
   function buildMcp(client) {
@@ -98,16 +108,28 @@ function startServer({ getState, token, onAccess, host = '127.0.0.1', port = 734
     };
 
     if (req.headers.origin) return deny(403, 'Requests from web pages are not allowed.');
-    if (req.headers.authorization !== `Bearer ${token}`) return deny(401, 'Missing or wrong Unspoken token.');
+    const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+    const client = bearer ? authorize(bearer) : null;
+    if (!client) return deny(401, 'Missing or revoked Unspoken token.');
 
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const client = req.headers['user-agent'] || 'unknown client';
 
     if (url.pathname === '/state' && req.method === 'GET') {
       const state = getState();
       onAccess({ client, tool: 'state', shared: state.summary });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(state));
+    }
+
+    // Claude Code HTTP hook (UserPromptSubmit): adds the user's state to each prompt.
+    if (url.pathname === '/hook' && req.method === 'POST') {
+      await readBody(req).catch(() => undefined);
+      const context = hookContext(getState());
+      if (context) onAccess({ client, tool: 'hook', shared: getState().summary });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(
+        JSON.stringify(context ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: context } } : {}),
+      );
     }
 
     if (url.pathname === '/mcp') {
@@ -137,4 +159,4 @@ function startServer({ getState, token, onAccess, host = '127.0.0.1', port = 734
   });
 }
 
-module.exports = { startServer };
+module.exports = { startServer, hookContext };

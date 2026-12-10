@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:;"
+    />
+    <title>Unspoken</title>
+    <link rel="stylesheet" href="../../dist/style.css" />
+  </head>
+  <body class="mini-body">
+    <div class="pill" id="pill" title="Double-click to open Unspoken">
+      <span class="pill-dot" id="pill-dot" aria-hidden="true"></span>
+      <span class="pill-word" id="pill-word">off</span>
+      <button class="pill-button" id="pill-toggle" title="Pause or resume sensing">Pause</button>
+      <button class="pill-button" id="pill-hide" title="Hide (open again from the tray)" aria-label="Hide">×</button>
+    </div>
+    <script src="../../dist/mini.js"></script>
+  </body>
+</html>

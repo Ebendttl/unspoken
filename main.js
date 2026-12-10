@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, session } = require('electron');
-const crypto = require('node:crypto');
+const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { Assistants } = require('./assistants');
+const { findClaudeHomes, connect, disconnect, isConnected } = require('./connect');
 const { NativeSignals } = require('./native-signals');
 const { startServer } = require('./server');
 
@@ -19,17 +20,12 @@ loadEnv();
 
 const HOST = process.env.UNSPOKEN_HOST || '127.0.0.1';
 const PORT = Number(process.env.UNSPOKEN_PORT) || 7341;
+const BASE_URL = `http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}`;
+const PAUSE_SHORTCUT = 'CommandOrControl+Alt+U';
+const asset = (name) => path.join(__dirname, 'assets', name);
 
-/** The token assistants use to connect. Created once and kept, so their setup stays valid. */
-function loadToken() {
-  if (process.env.UNSPOKEN_TOKEN) return process.env.UNSPOKEN_TOKEN;
-  const file = path.join(app.getPath('userData'), 'token');
-  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').trim();
-  const token = crypto.randomBytes(24).toString('base64url');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, token, { mode: 0o600 });
-  return token;
-}
+// One Unspoken at a time: a second launch just brings the first to the front.
+if (!app.requestSingleInstanceLock()) app.quit();
 
 // What assistants see. Starts as "not sensing" until the user turns the camera on.
 let shared = {
@@ -40,15 +36,121 @@ let shared = {
   overridden: false,
   updated_at: new Date().toISOString(),
 };
+let status = { sensing: false, pausedUntil: null };
 
 let win = null;
+let pill = null;
+let tray = null;
+let quitting = false;
+
+const send = (channel, ...args) => {
+  for (const w of [win, pill]) if (w && !w.isDestroyed()) w.webContents.send(channel, ...args);
+};
+
+/** One word for the tray and the pill. */
+function stateWord() {
+  const s = shared.state;
+  if (!status.sensing) return status.pausedUntil ? 'paused' : 'off';
+  if (!s || s.learning) return 'learning';
+  if (s.away) return 'away';
+  if (s.onCall) return 'on a call';
+  if (s.strain === 'high') return 'very strained';
+  if (s.strain === 'elevated') return 'strained';
+  if (s.fatigue !== 'low') return 'tired';
+  return 'steady';
+}
+
+function trayIcon() {
+  const s = shared.state;
+  let variant = 'steady';
+  if (!status.sensing || !s || s.away) variant = 'away';
+  else if (s.strain !== 'low') variant = 'strain';
+  else if (s.onCall) variant = 'call';
+  return nativeImage.createFromPath(asset(`tray-${variant}.png`)).resize({ width: 32, height: 32 });
+}
+
+function showWindow() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function togglePill(force) {
+  const visible = pill && !pill.isDestroyed() && pill.isVisible();
+  const show = force ?? !visible;
+  if (!show) {
+    pill?.hide();
+  } else {
+    if (!pill || pill.isDestroyed()) createPill();
+    pill.showInactive();
+  }
+  updateTray();
+}
+
+function updateTray() {
+  if (!tray) return;
+  const word = stateWord();
+  tray.setImage(trayIcon());
+  tray.setToolTip(`Unspoken: ${word}`);
+  const pillVisible = Boolean(pill && !pill.isDestroyed() && pill.isVisible());
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: word === 'off' || word === 'paused' ? `Unspoken is ${word}` : `You seem ${word}`, enabled: false },
+      { type: 'separator' },
+      { label: 'Open Unspoken', click: showWindow },
+      { label: pillVisible ? 'Hide the mini window' : 'Show the mini window', click: () => togglePill() },
+      { type: 'separator' },
+      status.sensing
+        ? { label: 'Pause for an hour', click: () => send('unspoken:command', { type: 'pause', minutes: 60 }) }
+        : { label: 'Resume sensing', click: () => send('unspoken:command', { type: 'resume' }) },
+      { label: status.sensing ? 'Pause until I resume' : 'Stay paused', enabled: status.sensing, click: () => send('unspoken:command', { type: 'pause' }) },
+      { type: 'separator' },
+      {
+        label: 'Quit Unspoken',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+}
+
+function createPill() {
+  const { workArea } = screen.getPrimaryDisplay();
+  const width = 248;
+  const height = 60;
+  pill = new BrowserWindow({
+    width,
+    height,
+    x: workArea.x + workArea.width - width - 20,
+    y: workArea.y + workArea.height - height - 20,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: true,
+    show: false,
+    hasShadow: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  pill.setAlwaysOnTop(true, 'floating');
+  pill.loadFile(path.join(__dirname, 'src', 'renderer', 'mini.html'));
+  pill.on('closed', () => {
+    pill = null;
+    updateTray();
+  });
+}
+
+app.on('second-instance', showWindow);
 
 app.whenReady().then(async () => {
-  // The camera is opened natively by SmartSpectra, so the window needs no permissions at all.
+  // The camera is opened natively by SmartSpectra, so the windows need no permissions at all.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 
-  const token = loadToken();
-  const mcpUrl = `http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}/mcp`;
+  const assistants = new Assistants(app.getPath('userData'));
 
   // UNSPOKEN_DEMO='{"strain":"high","onCall":true}' starts straight into a forced state.
   let demo = null;
@@ -58,12 +160,57 @@ app.whenReady().then(async () => {
     console.error('UNSPOKEN_DEMO is not valid JSON; ignoring it.');
   }
 
-  ipcMain.handle('unspoken:config', () => ({ mcpUrl, token, demo }));
+  const onboarded = path.join(app.getPath('userData'), 'onboarded');
+  ipcMain.handle('unspoken:config', () => ({
+    baseUrl: BASE_URL,
+    demo,
+    onboarded: fs.existsSync(onboarded),
+    pauseShortcut: PAUSE_SHORTCUT.replace('CommandOrControl', process.platform === 'darwin' ? 'Cmd' : 'Ctrl'),
+  }));
+  ipcMain.handle('unspoken:onboarded', () => fs.writeFileSync(onboarded, new Date().toISOString()));
+
   ipcMain.on('unspoken:state', (_event, next) => {
     // Local numbers go to the tuning recording only, never to assistants.
     const { local, ...labels } = next;
     shared = { ...labels, updated_at: new Date().toISOString() };
     record('state', { ...labels.state, local });
+    send('unspoken:shared', { shared, word: stateWord() });
+    updateTray();
+  });
+  ipcMain.on('unspoken:status', (_event, next) => {
+    status = next;
+    send('unspoken:shared', { shared, word: stateWord() });
+    updateTray();
+  });
+  ipcMain.on('unspoken:pill', (_event, action) => {
+    if (action === 'open') showWindow();
+    if (action === 'hide') togglePill(false);
+    if (action === 'toggle-sensing') send('unspoken:command', { type: status.sensing ? 'pause' : 'resume' });
+  });
+
+  // Assistants: one token each, revocable one at a time.
+  ipcMain.handle('unspoken:assistants', () => assistants.summary());
+  ipcMain.handle('unspoken:assistant-add', (_event, name) => {
+    const entry = assistants.add(name || 'Another assistant');
+    return { ...entry, mcpUrl: `${BASE_URL}/mcp` };
+  });
+  ipcMain.handle('unspoken:assistant-revoke', (_event, id) => {
+    assistants.revoke(id);
+    return assistants.summary();
+  });
+
+  // One-click Claude Code setup.
+  ipcMain.handle('unspoken:claude-homes', () =>
+    findClaudeHomes().map((h) => ({ ...h, connected: isConnected(h.home) })),
+  );
+  ipcMain.handle('unspoken:claude-connect', (_event, home) => {
+    const entry = assistants.ensure('Claude Code');
+    connect(home, { baseUrl: BASE_URL, token: entry.token });
+    return findClaudeHomes().map((h) => ({ ...h, connected: isConnected(h.home) }));
+  });
+  ipcMain.handle('unspoken:claude-disconnect', (_event, home) => {
+    disconnect(home);
+    return findClaudeHomes().map((h) => ({ ...h, connected: isConnected(h.home) }));
   });
 
   // Tuning recorder: off unless the user starts it. Writes signals and labels (never video)
@@ -83,7 +230,7 @@ app.whenReady().then(async () => {
     recording.stream.end();
     const { path: file } = recording;
     recording = null;
-    win?.webContents.send('unspoken:record-status', { recording: false, path: file, endsAt: null });
+    send('unspoken:record-status', { recording: false, path: file, endsAt: null });
   };
   ipcMain.handle('unspoken:record-start', (_event, minutes = 10) => {
     if (recording) return recordingStatus();
@@ -102,7 +249,7 @@ app.whenReady().then(async () => {
   const signals = new NativeSignals();
   for (const name of ['pulse', 'hrv', 'blink', 'talking', 'expression', 'face', 'hint', 'camera', 'fps', 'error']) {
     signals.on(name, (payload) => {
-      win?.webContents.send('unspoken:signal', name, payload);
+      send('unspoken:signal', name, payload);
       if (name !== 'camera' && name !== 'fps') record(name, payload ?? true);
     });
   }
@@ -112,29 +259,40 @@ app.whenReady().then(async () => {
     signals.start(process.env.PRESAGE_API_KEY);
   });
   ipcMain.handle('unspoken:stop', () => signals.stop());
-  app.on('before-quit', () => signals.stop());
+  app.on('before-quit', () => {
+    quitting = true;
+    signals.stop();
+  });
 
   try {
     await startServer({
       host: HOST,
       port: PORT,
-      token,
+      authorize: (token) => assistants.authorize(token),
       getState: () => shared,
-      onAccess: (entry) => win?.webContents.send('unspoken:access', { ...entry, at: new Date().toISOString() }),
+      onAccess: (entry) => {
+        const at = new Date().toISOString();
+        console.log(`[read] ${at} ${entry.client} ${entry.tool}`);
+        send('unspoken:access', { ...entry, at });
+      },
     });
   } catch (err) {
     console.error(`Unspoken couldn't start its MCP server on ${HOST}:${PORT}: ${err.message}`);
   }
 
+  const isMac = process.platform === 'darwin';
   win = new BrowserWindow({
-    width: 1100,
-    height: 760,
-    minWidth: 900,
-    minHeight: 600,
-    backgroundColor: '#0b0c10',
+    width: 1180,
+    height: 780,
+    minWidth: 940,
+    minHeight: 620,
+    backgroundColor: '#1e1915',
     title: 'Unspoken',
-    icon: path.join(__dirname, 'assets', 'icon.png'),
+    icon: asset('icon.png'),
     autoHideMenuBar: true,
+    // The window draws its own title bar in the app's colours.
+    titleBarStyle: 'hidden',
+    ...(isMac ? { trafficLightPosition: { x: 18, y: 20 } } : { titleBarOverlay: { color: '#1e1915', symbolColor: '#a69a8b', height: 56 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -149,16 +307,38 @@ app.whenReady().then(async () => {
 
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
 
+  // Closing the window keeps Unspoken running in the tray; Quit is in the tray menu.
+  win.on('close', (event) => {
+    if (quitting || process.env.UNSPOKEN_SCREENSHOT) return;
+    event.preventDefault();
+    win.hide();
+    togglePill(true);
+  });
+
+  tray = new Tray(trayIcon());
+  tray.on('click', showWindow);
+  updateTray();
+
+  globalShortcut.register(PAUSE_SHORTCUT, () => send('unspoken:command', { type: status.sensing ? 'pause' : 'resume' }));
+
   // UNSPOKEN_SCREENSHOT=path.png saves a picture of the window after it settles, then quits.
+  // UNSPOKEN_SCREENSHOT_PILL=path.png also captures the mini window.
   if (process.env.UNSPOKEN_SCREENSHOT) {
+    if (process.env.UNSPOKEN_SCREENSHOT_PILL) togglePill(true);
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
-        const image = await win.webContents.capturePage();
-        fs.writeFileSync(process.env.UNSPOKEN_SCREENSHOT, image.toPNG());
+        fs.writeFileSync(process.env.UNSPOKEN_SCREENSHOT, (await win.webContents.capturePage()).toPNG());
+        if (process.env.UNSPOKEN_SCREENSHOT_PILL && pill) {
+          fs.writeFileSync(process.env.UNSPOKEN_SCREENSHOT_PILL, (await pill.webContents.capturePage()).toPNG());
+        }
+        quitting = true;
         app.quit();
       }, Number(process.env.UNSPOKEN_SCREENSHOT_DELAY) || 3000);
     });
   }
 });
 
-app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', () => {
+  if (quitting) app.quit();
+});

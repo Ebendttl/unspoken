@@ -1,5 +1,5 @@
 import { Signals } from '../signals.js';
-import { StateEngine, describe, guidance } from '../states.js';
+import { StateEngine, BASELINE_MS, describe, guidance } from '../states.js';
 import { Aura } from './aura.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +8,8 @@ const signals = new Signals();
 const aura = new Aura($('aura'));
 let engine = null;
 let config = null;
+let pausedUntil = null;
+let resumeTimer = null;
 const log = [];
 
 // ---------------------------------------------------------------------------
@@ -44,10 +46,11 @@ signals.on('error', ({ message, retryable }) => {
 });
 
 // ---------------------------------------------------------------------------
-// Sensing on and off
+// Sensing on, off, and paused for a while
 
 async function startSensing() {
-  $('consent').hidden = true;
+  clearTimeout(resumeTimer);
+  pausedUntil = null;
   engine = new StateEngine();
   engine.setOverride(readOverrides());
   $('cam-off').hidden = true;
@@ -69,16 +72,30 @@ async function stopSensing() {
   setStatus(false);
 }
 
-function setStatus(on) {
-  $('btn-toggle').textContent = on ? 'Pause sensing' : 'Start sensing';
-  $('status').textContent = on ? 'Sensing' : 'Paused';
-  $('status').dataset.on = String(on);
+async function pause(minutes) {
+  await stopSensing();
+  clearTimeout(resumeTimer);
+  pausedUntil = minutes ? Date.now() + minutes * 60_000 : null;
+  if (minutes) resumeTimer = setTimeout(startSensing, minutes * 60_000);
+  setStatus(false);
 }
 
-$('btn-toggle').addEventListener('click', () => (signals.running ? stopSensing() : startSensing()));
-$('btn-consent').addEventListener('click', startSensing);
-$('btn-no-camera').addEventListener('click', () => {
-  $('consent').hidden = true;
+function setStatus(on) {
+  const until = pausedUntil && new Date(pausedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('btn-toggle').textContent = on ? 'Pause' : 'Start sensing';
+  $('btn-pause-hour').hidden = !on;
+  $('status').textContent = on ? 'Sensing' : until ? `Paused until ${until}` : 'Paused';
+  $('status').dataset.on = String(on);
+  window.unspoken.reportStatus({ sensing: on, pausedUntil });
+}
+
+$('btn-toggle').addEventListener('click', () => (signals.running ? pause() : startSensing()));
+$('btn-pause-hour').addEventListener('click', () => pause(60));
+
+// The tray, the mini window and the global shortcut send commands here.
+window.unspoken.onCommand(({ type, minutes }) => {
+  if (type === 'pause' && signals.running) pause(minutes);
+  if (type === 'resume' && !signals.running) startSensing();
 });
 
 $('btn-hide-face').addEventListener('click', () => {
@@ -90,16 +107,131 @@ $('btn-hide-face').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tabs
+// Onboarding: consent, learning your usual, connecting your AI
+
+function showStep(name) {
+  $('onboarding').hidden = false;
+  for (const step of document.querySelectorAll('.onboarding .step')) step.hidden = step.dataset.step !== name;
+  const order = ['letter', 'learn', 'connect'];
+  for (const li of document.querySelectorAll('.steps li')) {
+    const i = order.indexOf(li.dataset.step);
+    li.dataset.state = i < order.indexOf(name) ? 'done' : i === order.indexOf(name) ? 'current' : 'next';
+  }
+  document.body.dataset.onboarding = name;
+  if (name === 'connect') renderHomes($('onboard-homes'), $('onboard-none'));
+}
+
+function finishOnboarding() {
+  $('onboarding').hidden = true;
+  delete document.body.dataset.onboarding;
+  window.unspoken.markOnboarded();
+}
+
+$('btn-consent').addEventListener('click', async () => {
+  showStep('learn');
+  await startSensing();
+});
+$('btn-no-camera').addEventListener('click', finishOnboarding);
+$('btn-learn-skip').addEventListener('click', () => showStep('connect'));
+$('btn-finish').addEventListener('click', finishOnboarding);
+
+function updateOnboardingLearning(snap) {
+  if (document.body.dataset.onboarding !== 'learn' || !snap) return;
+  $('onboard-bar').style.width = `${Math.round(snap.learningProgress * 100)}%`;
+  const left = Math.max(0, Math.ceil(((1 - snap.learningProgress) * BASELINE_MS) / 1000));
+  $('onboard-time').textContent = left ? `About ${left} seconds to go.` : 'Got it.';
+  if (snap.learningProgress >= 1) setTimeout(() => showStep('connect'), 900);
+}
+
+// ---------------------------------------------------------------------------
+// Assistants: one-click Claude Code, and any other MCP client with its own key
+
+async function renderHomes(list, none) {
+  const homes = await window.unspoken.findClaude();
+  if (none) none.hidden = homes.length > 0;
+  list.replaceChildren(
+    ...homes.map((h) => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.innerHTML = '<strong>Claude Code</strong> <span class="where"></span>';
+      label.querySelector('.where').textContent = h.label;
+      const button = document.createElement('button');
+      button.className = h.connected ? 'link' : 'button';
+      button.textContent = h.connected ? 'Disconnect' : 'Connect';
+      if (h.connected) {
+        const done = document.createElement('span');
+        done.className = 'connected';
+        done.textContent = 'Connected';
+        label.append(' ', done);
+      }
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        await (h.connected ? window.unspoken.disconnectClaude(h.home) : window.unspoken.connectClaude(h.home));
+        await Promise.all([renderHomes($('claude-homes')), renderHomes($('onboard-homes'), $('onboard-none')), renderAssistants()]);
+      });
+      li.append(label, button);
+      return li;
+    }),
+  );
+}
+
+async function renderAssistants(list) {
+  const assistants = list || (await window.unspoken.listAssistants());
+  $('assistant-list').replaceChildren(
+    ...assistants.map((a) => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      const when = a.lastReadAt ? `last asked ${new Date(a.lastReadAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'has not asked yet';
+      label.innerHTML = '<strong></strong> <span class="where"></span>';
+      label.querySelector('strong').textContent = a.name;
+      label.querySelector('.where').textContent = when;
+      const revoke = document.createElement('button');
+      revoke.className = 'link';
+      revoke.textContent = 'Revoke';
+      revoke.addEventListener('click', async () => renderAssistants(await window.unspoken.revokeAssistant(a.id)));
+      li.append(label, revoke);
+      return li;
+    }),
+  );
+}
+
+$('btn-add-assistant').addEventListener('click', async () => {
+  const entry = await window.unspoken.addAssistant('Another assistant');
+  $('new-assistant-details').textContent = `MCP server: ${entry.mcpUrl}\nHeader: Authorization: Bearer ${entry.token}`;
+  $('new-assistant').hidden = false;
+  renderAssistants();
+});
+$('btn-copy-details').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('new-assistant-details').textContent);
+  $('btn-copy-details').textContent = 'Copied';
+  setTimeout(() => {
+    $('btn-copy-details').textContent = 'Copy';
+  }, 1500);
+});
+
+// ---------------------------------------------------------------------------
+// Tabs (arrow keys move between them)
 
 const tabs = [...document.querySelectorAll('.tab')];
+function selectTab(tab) {
+  for (const other of tabs) {
+    const selected = other === tab;
+    other.setAttribute('aria-selected', String(selected));
+    other.tabIndex = selected ? 0 : -1;
+    $(other.getAttribute('aria-controls')).hidden = !selected;
+  }
+  if (tab.id === 'tab-assistants') {
+    renderHomes($('claude-homes'));
+    renderAssistants();
+  }
+}
 for (const tab of tabs) {
-  tab.addEventListener('click', () => {
-    for (const other of tabs) {
-      const selected = other === tab;
-      other.setAttribute('aria-selected', String(selected));
-      $(other.getAttribute('aria-controls')).hidden = !selected;
-    }
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = tabs[(tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    selectTab(next);
   });
 }
 
@@ -155,7 +287,7 @@ $('btn-clear').addEventListener('click', () => {
 // Words: the state as the user reads it (second person), and as their AI reads it.
 
 function speak(s) {
-  if (!s) return 'Unspoken is paused.';
+  if (!s) return pausedUntil ? 'Unspoken is resting.' : 'Unspoken is paused.';
   if (s.learning) return 'Getting to know your usual.';
   if (s.away) return 'You\'ve stepped away.';
   const feel = [];
@@ -165,6 +297,19 @@ function speak(s) {
   let text = s.onCall ? 'You\'re on a call' : '';
   if (feel.length) text += `${text ? ', and seem ' : 'You seem '}${feel.join(' and ')}`;
   return text ? `${text}.` : 'You look settled and focused.';
+}
+
+/** Why the state is what it is, in the user's own numbers. Shown only here, never shared. */
+function why(s, local, overridden) {
+  if (!s || s.learning) return '';
+  if (overridden) return 'Set from the demo controls.';
+  const parts = [];
+  const round = Math.round;
+  if (s.strain !== 'low' && local.pulse && local.baselinePulse) parts.push(`pulse ${round(local.pulse)}, your usual ${round(local.baselinePulse)}`);
+  if (s.fatigue !== 'low' && local.blinkRate && local.baselineBlinkRate) parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
+  if (s.onCall) parts.push('you\'ve been talking for most of the last 15 seconds');
+  if (s.away) parts.push('no face in view for a few seconds');
+  return parts.length ? `Why: ${parts.join('; ')}.` : '';
 }
 
 function setWord(id, text, tone) {
@@ -238,9 +383,11 @@ function render(shared, snap) {
   renderWords(s);
   aura.setState(s);
   $('guidance').textContent = shared ? shared.guidance : 'Work as normal.';
+  $('why').textContent = snap ? why(s, snap.local, shared.overridden) : '';
 
-  $('learning').hidden = !(s?.learning && signals.running);
+  $('learning').hidden = !(s?.learning && signals.running) || Boolean(document.body.dataset.onboarding);
   if (snap) $('learning-bar').style.width = `${Math.round(snap.learningProgress * 100)}%`;
+  updateOnboardingLearning(snap);
 
   const local = snap?.local || {};
   const fmt = (v, unit) => (v == null ? '—' : `${Math.round(v)} ${unit}`);
@@ -250,16 +397,55 @@ function render(shared, snap) {
   $('local-baseline-blinks').textContent = fmt(local.baselineBlinkRate, 'a minute');
 }
 
-// Transparency: every read by an assistant shows up here, newest first.
-const CLIENT_NAMES = [
-  [/claude-code-hook/i, 'Claude Code'],
-  [/claude/i, 'Claude'],
-  [/cursor/i, 'Cursor'],
-  [/curl/i, 'curl'],
-  [/node/i, 'A script'],
-];
-const clientName = (agent) => CLIENT_NAMES.find(([pattern]) => pattern.test(agent))?.[1] || 'An assistant';
-const TOOL_WORDS = { get_user_state: 'asked how you are', wait_until_available: 'is waiting for you', state: 'asked how you are' };
+// ---------------------------------------------------------------------------
+// Transparency: every read by an assistant shows up here, newest first,
+// with a thread of light from the aura to the new row.
+
+const TOOL_WORDS = {
+  get_user_state: 'asked how you are',
+  wait_until_available: 'is waiting for you',
+  state: 'asked how you are',
+  hook: 'read how you are with your message',
+};
+
+function drawLink(target) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const from = aura.centre();
+  const box = target.getBoundingClientRect();
+  const to = { x: box.left + 2, y: box.top + 10 };
+  const svg = $('link');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const lift = Math.min(160, Math.abs(to.x - from.x) * 0.35);
+  path.setAttribute('d', `M ${from.x} ${from.y} C ${from.x + (to.x - from.x) * 0.45} ${from.y - lift}, ${to.x - 120} ${to.y}, ${to.x} ${to.y}`);
+  svg.append(path);
+  const length = path.getTotalLength();
+  path.style.strokeDasharray = `${length}px`;
+  path.style.strokeDashoffset = `${length}px`;
+  path.animate(
+    [
+      { strokeDashoffset: `${length}px`, opacity: 1 },
+      { strokeDashoffset: '0px', opacity: 1, offset: 0.6 },
+      { strokeDashoffset: '0px', opacity: 0 },
+    ],
+    { duration: 1500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+  ).onfinish = () => path.remove();
+
+  // A bead of light travels the thread, so the read is unmistakable.
+  const bead = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  bead.setAttribute('r', '4');
+  bead.classList.add('bead');
+  const motion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+  motion.setAttribute('dur', '0.9s');
+  motion.setAttribute('fill', 'freeze');
+  motion.setAttribute('calcMode', 'spline');
+  motion.setAttribute('keyTimes', '0;1');
+  motion.setAttribute('keySplines', '0.22 1 0.36 1');
+  motion.setAttribute('path', path.getAttribute('d'));
+  bead.append(motion);
+  svg.append(bead);
+  motion.beginElement();
+  bead.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 1500, fill: 'forwards' }).onfinish = () => bead.remove();
+}
 
 window.unspoken.onAccess((entry) => {
   log.unshift(entry);
@@ -273,7 +459,7 @@ window.unspoken.onAccess((entry) => {
       when.textContent = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const who = document.createElement('span');
       who.className = 'who';
-      who.textContent = `${clientName(e.client)} ${TOOL_WORDS[e.tool] || e.tool}`;
+      who.textContent = `${e.client} ${TOOL_WORDS[e.tool] || e.tool}`;
       const what = document.createElement('span');
       what.className = 'what';
       what.textContent = e.shared;
@@ -281,6 +467,9 @@ window.unspoken.onAccess((entry) => {
       return li;
     }),
   );
+  aura.ping();
+  drawLink($('access-log').firstElementChild);
+  if (!$('panel-assistants').hidden) renderAssistants();
 });
 
 // ---------------------------------------------------------------------------
@@ -288,28 +477,24 @@ window.unspoken.onAccess((entry) => {
 
 (async () => {
   config = await window.unspoken.getConfig();
-  $('mcp-url').textContent = config.mcpUrl;
-  $('cmd-claude').textContent =
-    `claude mcp add --transport http unspoken ${config.mcpUrl} --header "Authorization: Bearer ${config.token}"`;
-  $('btn-copy').addEventListener('click', async () => {
-    await navigator.clipboard.writeText($('cmd-claude').textContent);
-    $('btn-copy').textContent = 'Copied';
-    setTimeout(() => {
-      $('btn-copy').textContent = 'Copy command';
-    }, 1500);
-  });
+  document.body.dataset.platform = navigator.userAgent.includes('Mac') ? 'mac' : 'other';
+  renderHomes($('claude-homes'));
+  renderAssistants();
 
   // Screenshots and demos can start straight into a forced state (UNSPOKEN_DEMO).
   if (config.demo) {
-    $('consent').hidden = true;
     if (config.demo.onCall) $('ov-call').checked = true;
     if (config.demo.away) $('ov-away').checked = true;
     if (config.demo.tired) $('ov-tired').checked = true;
     if (config.demo.strain) $('ov-strain').value = config.demo.strain;
     applyOverrides();
     aura.setPulse(config.demo.pulse || 72);
+    if (config.demo.step) showStep(config.demo.step);
+  } else if (!config.onboarded) {
+    showStep('letter');
   }
 
+  setStatus(false);
   setInterval(tick, 1000);
   tick();
 })();
