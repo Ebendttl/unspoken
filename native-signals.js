@@ -12,8 +12,8 @@ const { SmartSpectraSDK, CameraSelection, MetricType, ValidationCode, cardioMetr
 const { decodeMetrics } = require('@smartspectra/node-sdk/messages');
 
 const CAPTURE = { width: 1280, height: 720, fps: 30 };
-const PREVIEW_WIDTH = 480;
-const PREVIEW_INTERVAL_MS = 100;
+const PREVIEW_WIDTH = 800;
+const PREVIEW_INTERVAL_MS = 66; // ~15 fps is smooth for a preview; the SDK still gets all 30
 
 // Unspoken reads the face only, so the SDK's "show your chest" advice doesn't apply.
 const IGNORED_HINTS = new Set([ValidationCode.kChestNotVisible]);
@@ -23,21 +23,30 @@ const last = (list) => (list && list.length ? list[list.length - 1] : null);
 // Some payloads report confidence as 0-1, others as 0-100.
 const unit = (confidence) => (confidence > 1 ? confidence / 100 : confidence || 0);
 
-/** Nearest-neighbour downscale of an RGB/BGR(A) frame to a small RGBA preview. */
+/**
+ * Downscale an RGB/BGR(A) frame to an RGBA preview, averaging a 2×2 block of source
+ * pixels per output pixel. Nearest-neighbour sampling looked soft and aliased.
+ */
 function toPreview(buf, width, height, stride, pixelFormat) {
   const channels = pixelFormat === 2 || pixelFormat === 3 ? 4 : 3; // kRGBA, kBGRA : kRGB, kBGR
   const bgr = pixelFormat === 1 || pixelFormat === 3;
+  const r = bgr ? 2 : 0;
+  const b = bgr ? 0 : 2;
   const outW = Math.min(PREVIEW_WIDTH, width);
   const outH = Math.round((height * outW) / width);
   const data = new Uint8ClampedArray(outW * outH * 4);
   for (let y = 0; y < outH; y++) {
-    const row = Math.floor((y * height) / outH) * stride;
+    const sy = Math.min(height - 2, Math.floor((y * height) / outH));
+    const row0 = sy * stride;
+    const row1 = row0 + stride;
     for (let x = 0; x < outW; x++) {
-      const src = row + Math.floor((x * width) / outW) * channels;
+      const sx = Math.min(width - 2, Math.floor((x * width) / outW)) * channels;
+      const a = row0 + sx;
+      const c = row1 + sx;
       const dst = (y * outW + x) * 4;
-      data[dst] = buf[bgr ? src + 2 : src];
-      data[dst + 1] = buf[src + 1];
-      data[dst + 2] = buf[bgr ? src : src + 2];
+      data[dst] = (buf[a + r] + buf[a + channels + r] + buf[c + r] + buf[c + channels + r]) >> 2;
+      data[dst + 1] = (buf[a + 1] + buf[a + channels + 1] + buf[c + 1] + buf[c + channels + 1]) >> 2;
+      data[dst + 2] = (buf[a + b] + buf[a + channels + b] + buf[c + b] + buf[c + channels + b]) >> 2;
       data[dst + 3] = 255;
     }
   }
