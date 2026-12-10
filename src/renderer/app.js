@@ -104,6 +104,25 @@ for (const tab of tabs) {
 }
 
 // ---------------------------------------------------------------------------
+// Tuning recorder
+
+function showRecording({ recording, path, endsAt }) {
+  $('btn-record').textContent = recording ? 'Stop recording' : 'Record 10 minutes for tuning';
+  if (recording) {
+    const until = new Date(endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('record-status').textContent = `Recording signals (no video) until ${until}. Sit calmly for 5 minutes, then do something stressful.`;
+  } else {
+    $('record-status').textContent = path ? `Saved on this computer: ${path}` : '';
+  }
+}
+
+$('btn-record').addEventListener('click', async () => {
+  const recording = $('btn-record').textContent === 'Stop recording';
+  showRecording(recording ? await window.unspoken.stopRecording() : await window.unspoken.startRecording(10));
+});
+window.unspoken.onRecordingStatus(showRecording);
+
+// ---------------------------------------------------------------------------
 // Demo overrides
 
 function readOverrides() {
@@ -208,7 +227,8 @@ function tick() {
     guidance: guidance(state),
     overridden: snap.overridden,
   };
-  window.unspoken.publishState(shared);
+  // `local` is stripped by the main process before anything is shared (see main.js).
+  window.unspoken.publishState({ ...shared, local: snap.local });
   render(shared, snap);
 }
 

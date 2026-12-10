@@ -60,12 +60,51 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('unspoken:config', () => ({ mcpUrl, token, demo }));
   ipcMain.on('unspoken:state', (_event, next) => {
-    shared = { ...next, updated_at: new Date().toISOString() };
+    // Local numbers go to the tuning recording only, never to assistants.
+    const { local, ...labels } = next;
+    shared = { ...labels, updated_at: new Date().toISOString() };
+    record('state', { ...labels.state, local });
+  });
+
+  // Tuning recorder: off unless the user starts it. Writes signals and labels (never video)
+  // to a local file so thresholds can be tuned on real readings.
+  let recording = null;
+  const record = (type, value) => {
+    if (recording) recording.stream.write(`${JSON.stringify({ t: Date.now(), type, value })}\n`);
+  };
+  const recordingStatus = () => ({
+    recording: Boolean(recording),
+    path: recording?.path || null,
+    endsAt: recording?.endsAt || null,
+  });
+  const stopRecording = () => {
+    if (!recording) return;
+    clearTimeout(recording.timer);
+    recording.stream.end();
+    const { path: file } = recording;
+    recording = null;
+    win?.webContents.send('unspoken:record-status', { recording: false, path: file, endsAt: null });
+  };
+  ipcMain.handle('unspoken:record-start', (_event, minutes = 10) => {
+    if (recording) return recordingStatus();
+    const dir = path.join(app.getPath('userData'), 'recordings');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `session-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
+    const endsAt = Date.now() + minutes * 60_000;
+    recording = { path: file, endsAt, stream: fs.createWriteStream(file), timer: setTimeout(stopRecording, minutes * 60_000) };
+    return recordingStatus();
+  });
+  ipcMain.handle('unspoken:record-stop', () => {
+    stopRecording();
+    return recordingStatus();
   });
 
   const signals = new NativeSignals();
   for (const name of ['pulse', 'hrv', 'blink', 'talking', 'expression', 'face', 'hint', 'camera', 'fps', 'error']) {
-    signals.on(name, (payload) => win?.webContents.send('unspoken:signal', name, payload));
+    signals.on(name, (payload) => {
+      win?.webContents.send('unspoken:signal', name, payload);
+      if (name !== 'camera' && name !== 'fps') record(name, payload ?? true);
+    });
   }
   signals.on('frame', (frame) => win?.webContents.send('unspoken:frame', frame));
   ipcMain.handle('unspoken:start', () => {
