@@ -50,11 +50,15 @@ app.whenReady().then(async () => {
   const token = loadToken();
   const mcpUrl = `http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}/mcp`;
 
-  ipcMain.handle('unspoken:config', () => ({
-    apiKey: process.env.PRESAGE_API_KEY || '',
-    mcpUrl,
-    token,
-  }));
+  // UNSPOKEN_DEMO='{"strain":"high","onCall":true}' starts straight into a forced state.
+  let demo = null;
+  try {
+    demo = process.env.UNSPOKEN_DEMO ? JSON.parse(process.env.UNSPOKEN_DEMO) : null;
+  } catch {
+    console.error('UNSPOKEN_DEMO is not valid JSON; ignoring it.');
+  }
+
+  ipcMain.handle('unspoken:config', () => ({ mcpUrl, token, demo }));
   ipcMain.on('unspoken:state', (_event, next) => {
     shared = { ...next, updated_at: new Date().toISOString() };
   });
@@ -104,6 +108,17 @@ app.whenReady().then(async () => {
   });
 
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
+
+  // UNSPOKEN_SCREENSHOT=path.png saves a picture of the window after it settles, then quits.
+  if (process.env.UNSPOKEN_SCREENSHOT) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        const image = await win.webContents.capturePage();
+        fs.writeFileSync(process.env.UNSPOKEN_SCREENSHOT, image.toPNG());
+        app.quit();
+      }, Number(process.env.UNSPOKEN_SCREENSHOT_DELAY) || 3000);
+    });
+  }
 });
 
 app.on('window-all-closed', () => app.quit());

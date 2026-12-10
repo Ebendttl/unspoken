@@ -26,8 +26,7 @@ const unit = (confidence) => (confidence > 1 ? confidence / 100 : confidence || 
 /** Nearest-neighbour downscale of an RGB/BGR(A) frame to a small RGBA preview. */
 function toPreview(buf, width, height, stride, pixelFormat) {
   const channels = pixelFormat === 2 || pixelFormat === 3 ? 4 : 3; // kRGBA, kBGRA : kRGB, kBGR
-  // The SDK's preview frames arrive in the opposite channel order to the format code they report.
-  const bgr = !(pixelFormat === 1 || pixelFormat === 3);
+  const bgr = pixelFormat === 1 || pixelFormat === 3;
   const outW = Math.min(PREVIEW_WIDTH, width);
   const outH = Math.round((height * outW) / width);
   const data = new Uint8ClampedArray(outW * outH * 4);

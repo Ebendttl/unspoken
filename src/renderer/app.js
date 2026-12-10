@@ -1,32 +1,40 @@
 import { Signals } from '../signals.js';
 import { StateEngine, describe, guidance } from '../states.js';
+import { Aura } from './aura.js';
 
 const $ = (id) => document.getElementById(id);
 
 const signals = new Signals();
+const aura = new Aura($('aura'));
 let engine = null;
 let config = null;
 const log = [];
 
 // ---------------------------------------------------------------------------
-// Signals → state engine
+// Signals → state engine and aura
 
-signals.on('pulse', (bpm) => engine?.pulse(bpm));
+signals.on('pulse', (bpm) => {
+  engine?.pulse(bpm);
+  aura.setPulse(bpm);
+});
 signals.on('hrv', ({ baevsky }) => engine?.hrv(baevsky));
-signals.on('blink', () => engine?.blink());
+signals.on('blink', () => {
+  engine?.blink();
+  aura.blink();
+});
 signals.on('talking', (detected) => engine?.talk(detected));
 signals.on('expression', ({ type, confidence }) => engine?.expression(type, confidence));
 signals.on('face', (present) => engine?.face(present));
 signals.on('hint', (hint) => {
   $('hint').textContent = hint;
 });
+
 let cameraMode = '';
 signals.on('camera', ({ width, height }) => {
-  cameraMode = `${width}×${height} · native capture`;
-  $('cam-info').textContent = cameraMode;
+  cameraMode = `${width}×${height}`;
 });
 signals.on('fps', (fps) => {
-  $('cam-info').textContent = `${cameraMode} · ${fps} fps arriving`;
+  $('cam-info').textContent = `${cameraMode} at ${fps} frames a second. Video stays on this computer.`;
 });
 signals.on('error', ({ message, retryable }) => {
   if (!retryable) {
@@ -40,18 +48,14 @@ signals.on('error', ({ message, retryable }) => {
 
 async function startSensing() {
   $('consent').hidden = true;
-  if (!config.apiKey) {
-    $('hint').textContent = 'No Presage API key found. Copy .env.example to .env and set PRESAGE_API_KEY.';
-    return;
-  }
   engine = new StateEngine();
   engine.setOverride(readOverrides());
   $('cam-off').hidden = true;
-  setToggle(true);
+  setStatus(true);
   try {
     await signals.start($('cam'));
   } catch (err) {
-    $('hint').textContent = `Couldn't start the camera: ${err.message}`;
+    $('hint').textContent = `Couldn't start the camera: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
     await stopSensing();
   }
 }
@@ -59,16 +63,16 @@ async function startSensing() {
 async function stopSensing() {
   await signals.stop();
   $('cam-off').hidden = false;
-  $('cam-info').textContent = '';
+  $('cam-info').textContent = 'Video stays on this computer.';
   // Keep the engine only if demo overrides are driving the state.
   if (!hasOverrides()) engine = null;
-  setToggle(false);
+  setStatus(false);
 }
 
-function setToggle(on) {
-  $('btn-toggle').textContent = on ? 'Stop sensing' : 'Start sensing';
-  $('sensing-pill').textContent = on ? 'Sensing' : 'Not sensing';
-  $('sensing-pill').className = `pill ${on ? 'on' : 'off'}`;
+function setStatus(on) {
+  $('btn-toggle').textContent = on ? 'Pause sensing' : 'Start sensing';
+  $('status').textContent = on ? 'Sensing' : 'Paused';
+  $('status').dataset.on = String(on);
 }
 
 $('btn-toggle').addEventListener('click', () => (signals.running ? stopSensing() : startSensing()));
@@ -76,6 +80,28 @@ $('btn-consent').addEventListener('click', startSensing);
 $('btn-no-camera').addEventListener('click', () => {
   $('consent').hidden = true;
 });
+
+$('btn-hide-face').addEventListener('click', () => {
+  const frame = document.querySelector('.frame');
+  const hidden = frame.dataset.hidden !== 'true';
+  frame.dataset.hidden = String(hidden);
+  $('btn-hide-face').setAttribute('aria-pressed', String(hidden));
+  $('btn-hide-face').textContent = hidden ? 'Show my face' : 'Hide my face';
+});
+
+// ---------------------------------------------------------------------------
+// Tabs
+
+const tabs = [...document.querySelectorAll('.tab')];
+for (const tab of tabs) {
+  tab.addEventListener('click', () => {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      $(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Demo overrides
@@ -105,6 +131,47 @@ $('btn-clear').addEventListener('click', () => {
   $('ov-strain').value = '';
   applyOverrides();
 });
+
+// ---------------------------------------------------------------------------
+// Words: the state as the user reads it (second person), and as their AI reads it.
+
+function speak(s) {
+  if (!s) return 'Unspoken is paused.';
+  if (s.learning) return 'Getting to know your usual.';
+  if (s.away) return 'You\'ve stepped away.';
+  const feel = [];
+  if (s.strain === 'high') feel.push('under a lot of strain');
+  else if (s.strain === 'elevated') feel.push('a little strained');
+  if (s.fatigue !== 'low') feel.push('tired');
+  let text = s.onCall ? 'You\'re on a call' : '';
+  if (feel.length) text += `${text ? ', and seem ' : 'You seem '}${feel.join(' and ')}`;
+  return text ? `${text}.` : 'You look settled and focused.';
+}
+
+function setWord(id, text, tone) {
+  const el = $(id);
+  el.textContent = text;
+  if (tone) el.dataset.tone = tone;
+  else delete el.dataset.tone;
+}
+
+function renderWords(s) {
+  const known = s && !s.learning;
+  setWord('word-present', known && s.away ? 'away' : 'present', known ? (s.away ? 'dusk' : 'sage') : null);
+  setWord('word-call', known && s.onCall ? 'on a call' : 'free', known && s.onCall ? 'lamp' : null);
+  const strain = { low: ['steady', 'sage'], elevated: ['strained', 'lamp'], high: ['very strained', 'ember'] }[known ? s.strain : 'low'];
+  setWord('word-strain', strain[0], known ? strain[1] : null);
+  setWord('word-tired', known && s.fatigue !== 'low' ? 'tired' : 'rested', known && s.fatigue !== 'low' ? 'dusk' : null);
+}
+
+function setSentence(text) {
+  const el = $('sentence');
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove('swap');
+  void el.offsetWidth;
+  el.classList.add('swap');
+}
 
 // ---------------------------------------------------------------------------
 // Publishing and rendering
@@ -145,51 +212,52 @@ function tick() {
   render(shared, snap);
 }
 
-function chip(id, active, label, tone = 'on') {
-  const el = $(id);
-  el.className = active ? tone : '';
-  if (label) el.textContent = label;
-}
-
 function render(shared, snap) {
-  $('summary').textContent = shared
-    ? `${shared.summary}${shared.overridden ? ' (demo override)' : ''}`
-    : 'Not sensing. Assistants are told your state is unknown.';
+  const s = shared?.state || null;
+  setSentence(speak(s));
+  renderWords(s);
+  aura.setState(s);
   $('guidance').textContent = shared ? shared.guidance : 'Work as normal.';
 
-  const s = shared?.state;
-  chip('chip-present', s && !s.learning, s?.away ? 'Away' : 'Present', s?.away ? 'warn' : 'on');
-  chip('chip-call', s?.onCall, 'On a call', 'warn');
-  chip('chip-strain', s && s.strain !== 'low', s && s.strain !== 'low' ? `Strain ${s.strain}` : 'Strain', s?.strain === 'high' ? 'hot' : 'warn');
-  chip('chip-tired', s && s.fatigue !== 'low', 'Tired', 'warn');
-  chip('chip-focused', s?.focused && !s.learning, 'Focused', 'on');
-
-  const learning = Boolean(s?.learning) && signals.running;
-  $('learning').hidden = !learning;
+  $('learning').hidden = !(s?.learning && signals.running);
   if (snap) $('learning-bar').style.width = `${Math.round(snap.learningProgress * 100)}%`;
 
   const local = snap?.local || {};
   const fmt = (v, unit) => (v == null ? '—' : `${Math.round(v)} ${unit}`);
   $('local-pulse').textContent = fmt(local.pulse, 'bpm');
   $('local-baseline').textContent = fmt(local.baselinePulse, 'bpm');
-  $('local-blinks').textContent = fmt(local.blinkRate, '/min');
-  $('local-baseline-blinks').textContent = fmt(local.baselineBlinkRate, '/min');
+  $('local-blinks').textContent = fmt(local.blinkRate, 'a minute');
+  $('local-baseline-blinks').textContent = fmt(local.baselineBlinkRate, 'a minute');
 }
 
-// Transparency: every read by an assistant shows up here.
+// Transparency: every read by an assistant shows up here, newest first.
+const CLIENT_NAMES = [
+  [/claude-code-hook/i, 'Claude Code'],
+  [/claude/i, 'Claude'],
+  [/cursor/i, 'Cursor'],
+  [/curl/i, 'curl'],
+  [/node/i, 'A script'],
+];
+const clientName = (agent) => CLIENT_NAMES.find(([pattern]) => pattern.test(agent))?.[1] || 'An assistant';
+const TOOL_WORDS = { get_user_state: 'asked how you are', wait_until_available: 'is waiting for you', state: 'asked how you are' };
+
 window.unspoken.onAccess((entry) => {
   log.unshift(entry);
-  log.length = Math.min(log.length, 12);
-  const list = $('access-log');
-  list.replaceChildren(
-    ...log.map((e) => {
+  log.length = Math.min(log.length, 8);
+  $('access-log').replaceChildren(
+    ...log.map((e, i) => {
       const li = document.createElement('li');
-      const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const who = e.client.split(/[\s/]/)[0];
-      li.innerHTML = '<span class="when"></span><span class="who"></span><span class="what"></span>';
-      li.querySelector('.when').textContent = time;
-      li.querySelector('.who').textContent = `${who} · ${e.tool}`;
-      li.querySelector('.what').textContent = e.shared;
+      if (i === 0) li.className = 'fresh';
+      const when = document.createElement('span');
+      when.className = 'when';
+      when.textContent = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = `${clientName(e.client)} ${TOOL_WORDS[e.tool] || e.tool}`;
+      const what = document.createElement('span');
+      what.className = 'what';
+      what.textContent = e.shared;
+      li.append(when, who, what);
       return li;
     }),
   );
@@ -210,6 +278,18 @@ window.unspoken.onAccess((entry) => {
       $('btn-copy').textContent = 'Copy command';
     }, 1500);
   });
+
+  // Screenshots and demos can start straight into a forced state (UNSPOKEN_DEMO).
+  if (config.demo) {
+    $('consent').hidden = true;
+    if (config.demo.onCall) $('ov-call').checked = true;
+    if (config.demo.away) $('ov-away').checked = true;
+    if (config.demo.tired) $('ov-tired').checked = true;
+    if (config.demo.strain) $('ov-strain').value = config.demo.strain;
+    applyOverrides();
+    aura.setPulse(config.demo.pulse || 72);
+  }
+
   setInterval(tick, 1000);
   tick();
 })();

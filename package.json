@@ -6,7 +6,7 @@
   "main": "main.js",
   "license": "MIT",
   "scripts": {
-    "build": "esbuild src/renderer/app.js --bundle --platform=browser --format=iife --sourcemap --outfile=dist/app.js",
+    "build": "esbuild src/renderer/app.js --bundle --platform=browser --format=iife --sourcemap --outfile=dist/app.js && esbuild src/renderer/style.css --bundle --loader:.woff2=file --loader:.woff=file --outfile=dist/style.css",
     "start": "npm run build && node scripts/start.js",
     "windows": "bash scripts/run-windows.sh",
     "test": "node --test test/*.test.js"
@@ -17,6 +17,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource/spectral": "^5.3.1",
     "electron": "^45.7.0",
     "esbuild": "^0.28.2"
   }
