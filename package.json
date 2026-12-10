@@ -1,0 +1,23 @@
+{
+  "name": "unspoken",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Your AI hears what you don't say. Shares how you're doing (from your webcam, with consent) with any AI assistant over MCP. Built with the Presage SmartSpectra SDK.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/renderer/app.js --bundle --platform=browser --format=iife --sourcemap --outfile=dist/app.js",
+    "start": "npm run build && node scripts/start.js",
+    "windows": "bash scripts/run-windows.sh",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@smartspectra/node-sdk": "3.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "esbuild": "^0.28.2"
+  }
+}

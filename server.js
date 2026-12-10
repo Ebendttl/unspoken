@@ -1,0 +1,140 @@
+// Local MCP server: shares the user's current state (labels only) with AI assistants.
+//
+// POST /mcp   Model Context Protocol over Streamable HTTP (stateless).
+// GET  /state The same snapshot as plain JSON, for hooks and scripts.
+//
+// Every request needs `Authorization: Bearer <token>`. Requests from web pages
+// (any Origin header) are refused, so a website can't read your state.
+const http = require('node:http');
+const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
+const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+const { z } = require('zod');
+
+const INSTRUCTIONS = `Unspoken tells you how the user is doing right now, read from their webcam with their consent: whether they're away, on a call, under strain, or tired.
+
+Call get_user_state at the start of a task, before you ask the user a question, and whenever a task has gone wrong more than once.
+- On a call or away: keep working on anything that doesn't need them and hold your questions. wait_until_available returns when they're back.
+- Strain elevated or high: lead with the answer, keep it short, and offer to slow down. Ask how they're doing rather than assuming.
+- Tired: suggest a natural stopping point and offer a handoff note.
+
+These are rough, non-medical signals. Never diagnose, never comment on their body or health, and don't mention the camera unless they bring it up.`;
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+    });
+    req.on('end', () => {
+      try {
+        resolve(data ? JSON.parse(data) : undefined);
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/**
+ * @param {object} options
+ * @param {() => object} options.getState   Current shareable snapshot (labels only).
+ * @param {string} options.token            Bearer token clients must send.
+ * @param {(entry: object) => void} options.onAccess  Called for every read, for the transparency log.
+ */
+function startServer({ getState, token, onAccess, host = '127.0.0.1', port = 7341 }) {
+  const textResult = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
+
+  function buildMcp(client) {
+    const mcp = new McpServer({ name: 'unspoken', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+
+    mcp.registerTool(
+      'get_user_state',
+      {
+        title: 'How is the user doing?',
+        description:
+          'Returns the user\'s current state from Unspoken: away, on a call, strain (low/elevated/high), tired, focused, plus a one-line summary and suggestions for how to respond. Labels only, never raw vitals.',
+        annotations: { readOnlyHint: true },
+      },
+      async () => {
+        const state = getState();
+        onAccess({ client, tool: 'get_user_state', shared: state.summary });
+        return textResult(state);
+      },
+    );
+
+    mcp.registerTool(
+      'wait_until_available',
+      {
+        title: 'Wait until the user is available',
+        description:
+          'Waits until the user is at their screen and not on a call, or until the timeout. Use it instead of asking a question while they\'re busy.',
+        inputSchema: { timeout_seconds: z.number().int().min(5).max(120).default(60) },
+        annotations: { readOnlyHint: true },
+      },
+      async ({ timeout_seconds: timeoutSeconds }) => {
+        const started = Date.now();
+        onAccess({ client, tool: 'wait_until_available', shared: `waiting up to ${timeoutSeconds}s` });
+        while (Date.now() - started < timeoutSeconds * 1000) {
+          const { state } = getState();
+          if (state && state.present && !state.onCall) {
+            const result = { available: true, waited_seconds: Math.round((Date.now() - started) / 1000) };
+            onAccess({ client, tool: 'wait_until_available', shared: 'user is available' });
+            return textResult(result);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        return textResult({ available: false, waited_seconds: timeoutSeconds });
+      },
+    );
+
+    return mcp;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const deny = (status, message) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: message }));
+    };
+
+    if (req.headers.origin) return deny(403, 'Requests from web pages are not allowed.');
+    if (req.headers.authorization !== `Bearer ${token}`) return deny(401, 'Missing or wrong Unspoken token.');
+
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const client = req.headers['user-agent'] || 'unknown client';
+
+    if (url.pathname === '/state' && req.method === 'GET') {
+      const state = getState();
+      onAccess({ client, tool: 'state', shared: state.summary });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(state));
+    }
+
+    if (url.pathname === '/mcp') {
+      if (req.method !== 'POST') return deny(405, 'This server is stateless; use POST.');
+      try {
+        const body = await readBody(req);
+        const mcp = buildMcp(client);
+        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+        res.on('close', () => {
+          transport.close();
+          mcp.close();
+        });
+        await mcp.connect(transport);
+        await transport.handleRequest(req, res, body);
+      } catch (err) {
+        if (!res.headersSent) deny(500, err.message);
+      }
+      return;
+    }
+
+    deny(404, 'Not found.');
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => resolve(server));
+  });
+}
+
+module.exports = { startServer };

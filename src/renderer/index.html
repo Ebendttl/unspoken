@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;"
+    />
+    <title>Unspoken</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <h1>Unspoken</h1>
+        <p>Your AI hears what you don't say.</p>
+      </div>
+      <div class="controls">
+        <span id="sensing-pill" class="pill off">Not sensing</span>
+        <button id="btn-toggle" class="primary">Start sensing</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="col">
+        <div class="card camera">
+          <div class="cam-wrap">
+            <canvas id="cam"></canvas>
+            <div id="cam-off" class="cam-off">Camera off</div>
+          </div>
+          <p class="cam-info" id="cam-info"></p>
+          <p class="hint" id="hint"></p>
+          <div id="learning" class="learning" hidden>
+            <p>Learning your usual: stay as you normally work for about a minute and a half.</p>
+            <div class="progress"><div id="learning-bar"></div></div>
+          </div>
+        </div>
+
+        <details class="card local">
+          <summary>What the camera measures (stays on this computer)</summary>
+          <dl>
+            <dt>Pulse</dt><dd id="local-pulse">—</dd>
+            <dt>Your usual pulse</dt><dd id="local-baseline">—</dd>
+            <dt>Blinks per minute</dt><dd id="local-blinks">—</dd>
+            <dt>Your usual blinks</dt><dd id="local-baseline-blinks">—</dd>
+          </dl>
+          <p class="muted">Assistants never see these numbers, only the labels on the right.</p>
+        </details>
+
+        <details class="card demo">
+          <summary>Demo controls</summary>
+          <p class="muted">Force a state for demos and testing. Assistants are told when a state is forced.</p>
+          <label><input type="checkbox" id="ov-call" /> On a call</label>
+          <label><input type="checkbox" id="ov-away" /> Away</label>
+          <label><input type="checkbox" id="ov-tired" /> Tired</label>
+          <label>Strain
+            <select id="ov-strain">
+              <option value="">From camera</option>
+              <option value="low">Low</option>
+              <option value="elevated">Elevated</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <button id="btn-clear" class="ghost">Clear</button>
+        </details>
+      </section>
+
+      <section class="col">
+        <div class="card seen">
+          <h2>What your AI sees</h2>
+          <p id="summary" class="summary">Not sensing.</p>
+          <ul class="chips">
+            <li id="chip-present">Present</li>
+            <li id="chip-call">On a call</li>
+            <li id="chip-strain">Strain</li>
+            <li id="chip-tired">Tired</li>
+            <li id="chip-focused">Focused</li>
+          </ul>
+          <p class="guidance"><span>Suggested to your AI:</span> <span id="guidance">Work as normal.</span></p>
+        </div>
+
+        <div class="card log">
+          <h2>Shared with your AI</h2>
+          <ol id="access-log"><li class="muted">Nothing shared yet.</li></ol>
+        </div>
+
+        <div class="card connect">
+          <h2>Connect an assistant</h2>
+          <p class="muted">Claude Code:</p>
+          <pre id="cmd-claude"></pre>
+          <button id="btn-copy" class="ghost">Copy command</button>
+          <p class="muted">Any MCP client: <code id="mcp-url"></code> with header <code>Authorization: Bearer &lt;token&gt;</code></p>
+        </div>
+      </section>
+    </main>
+
+    <div class="overlay" id="consent">
+      <div class="dialog">
+        <h2>Before Unspoken turns on your camera</h2>
+        <p>
+          Unspoken reads a few signals from your webcam with the Presage SmartSpectra SDK: pulse,
+          heart-rate variability, blinking, whether you're talking, and facial expression. It turns them
+          into simple labels such as <em>on a call</em> or <em>strain elevated</em>, and lets the AI
+          assistants you connect read those labels so they can adapt to you.
+        </p>
+        <ul>
+          <li>Assistants only ever get the labels. Your pulse and other numbers stay on this computer.</li>
+          <li>Every read by an assistant shows up in <em>Shared with your AI</em>.</li>
+          <li>Nothing is saved: no video, no images, no history. SmartSpectra telemetry is off.</li>
+          <li>Only assistants with your token can connect, and web pages can't.</li>
+          <li>Pause any time with <em>Stop sensing</em>. These are rough signals for a better conversation, not health measurements.</li>
+        </ul>
+        <div class="actions">
+          <button id="btn-consent" class="primary">Turn on my camera</button>
+          <button id="btn-no-camera" class="ghost">Look around first</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="../../dist/app.js"></script>
+  </body>
+</html>

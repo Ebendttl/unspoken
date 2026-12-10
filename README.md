@@ -1,0 +1,123 @@
+# Unspoken
+
+**Your AI hears what you don't say.**
+
+AI assistants only see your words. They can't tell you've been fighting the same failing test for
+an hour, that you just picked up a phone call, or that it's 1 AM and you're blinking at the screen.
+
+Unspoken is a small desktop app that reads a few live signals from your webcam with the
+[Presage SmartSpectra SDK](https://smartspectra.presagetech.com/), turns them into simple labels,
+and shares those labels, never the raw numbers, with any AI assistant you connect over the
+[Model Context Protocol](https://modelcontextprotocol.io/) (MCP).
+
+| Label | Signals behind it (relative to *your* usual) |
+| --- | --- |
+| **Away** | No face in view for 8 seconds |
+| **On a call** | Talking detected for more than a third of the last 15 seconds |
+| **Strain** (low / elevated / high) | Pulse above your baseline, heart-rate variability stress index, frowning |
+| **Tired** | Blinking much more than your usual |
+| **Focused** | Present, not on a call, no strain, not tired |
+
+Unspoken learns your usual pulse and blink rate in the first 90 seconds, then keeps adjusting
+slowly while you're settled.
+
+## What assistants do with it
+
+Unspoken's MCP server gives assistants two tools and a short set of instructions:
+
+- `get_user_state`: the current labels, a one-line summary and suggestions such as *"Lead with the
+  answer in a sentence or two, and offer to slow down."*
+- `wait_until_available`: waits until you're back at your screen and off a call, so the assistant
+  doesn't interrupt you.
+
+For Claude Code there's also a hook that adds your state to every message automatically.
+
+## Run it
+
+Needs Node.js 20 or newer and a free Presage API key from
+[physiology.presagetech.com](https://physiology.presagetech.com/auth/register).
+
+```bash
+npm install
+cp .env.example .env   # then set PRESAGE_API_KEY in .env
+npm start
+```
+
+The MCP server listens on `http://127.0.0.1:7341/mcp`. The app shows your access token and a ready
+command to connect Claude Code:
+
+```bash
+claude mcp add --transport http unspoken http://127.0.0.1:7341/mcp --header "Authorization: Bearer <token>"
+```
+
+Any other MCP client works the same way: Streamable HTTP, plus the `Authorization` header.
+
+### Claude Code hook (optional)
+
+To give Claude your state with every prompt, add this to `.claude/settings.json` and set
+`UNSPOKEN_TOKEN` in your environment:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node /path/to/unspoken/hooks/claude-code-context.js" }] }
+    ]
+  }
+}
+```
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PRESAGE_API_KEY` | | Your SmartSpectra API key |
+| `UNSPOKEN_PORT` | `7341` | MCP server port |
+| `UNSPOKEN_HOST` | `127.0.0.1` | Interface to listen on |
+| `UNSPOKEN_TOKEN` | generated once and saved | Token assistants must send |
+
+### WSL2
+
+A webcam shared into WSL2 with usbipd drops most of its frames, so run Unspoken on Windows:
+`npm run windows` mirrors the project to your Windows home folder and starts it with Windows' Node.
+To reach it from WSL, set `UNSPOKEN_HOST=0.0.0.0` in `.env` and point clients at the Windows host
+address (`ip route show default` in WSL) instead of `127.0.0.1`.
+
+## Consent and data handling
+
+- **Opt-in.** The camera starts only after you read what Unspoken does and choose
+  *Turn on my camera*. *Stop sensing* turns it off at any time, and assistants are then told your
+  state is unknown.
+- **Labels only.** Assistants receive labels such as *on a call* or *strain elevated*, a summary and
+  suggestions. Pulse, heart-rate variability, blink counts and expressions never leave the app.
+- **You see every read.** Each request from an assistant appears in *Shared with your AI*, with the
+  time, the client and what it received.
+- **Nothing stored.** No video, images, vitals or history are saved. The only file Unspoken writes
+  is the access token.
+- **Locked down.** Only clients with your token can connect, and requests from web pages (any
+  `Origin` header) are refused, so a website can't read your state.
+- **Telemetry off.** SmartSpectra SDK telemetry is disabled (`enableTelemetry: false`).
+- **Not medical.** These are rough, non-medical signals to make conversations with an assistant go
+  better. Unspoken doesn't diagnose anything, and its instructions tell assistants not to comment on
+  your body or health.
+- **Demo controls are labelled.** States can be forced for demos; assistants are told when a state
+  was forced.
+
+## How it's built
+
+- `main.js`: Electron main process. Runs SmartSpectra through `bindSmartSpectraIpc` and starts the
+  MCP server.
+- `server.js`: MCP server (Streamable HTTP, stateless) plus a plain `/state` endpoint for hooks.
+- `src/signals.js`: SmartSpectra metrics (pulse, HRV, blinks, talking, expressions, face presence)
+  as plain events.
+- `src/states.js`: turns signals into labels against your own baseline.
+- `src/renderer/`: the app window.
+- `hooks/claude-code-context.js`: Claude Code `UserPromptSubmit` hook.
+
+```bash
+npm test   # state logic, plus a real MCP client against the server
+```
+
+## License
+
+MIT for this project's code. The SmartSpectra SDK is licensed separately by Presage Technologies.

@@ -1,0 +1,78 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+const require = createRequire(import.meta.url);
+const { startServer } = require('../server.js');
+
+const TOKEN = 'test-token';
+const shared = {
+  sensing: true,
+  state: { present: true, away: false, onCall: true, strain: 'low', fatigue: 'low', focused: false, learning: false },
+  summary: 'The user is on a call.',
+  guidance: 'Hold questions until they\'re off the call.',
+  overridden: false,
+};
+const accesses = [];
+let server;
+let base;
+
+before(async () => {
+  server = await startServer({ port: 0, token: TOKEN, getState: () => shared, onAccess: (e) => accesses.push(e) });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+async function connect() {
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+    requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } },
+  });
+  await client.connect(transport);
+  return client;
+}
+
+test('an MCP client can list the tools and read the state', async () => {
+  const client = await connect();
+  assert.match(client.getInstructions(), /get_user_state/);
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_user_state', 'wait_until_available']);
+
+  const result = await client.callTool({ name: 'get_user_state', arguments: {} });
+  const body = JSON.parse(result.content[0].text);
+  assert.equal(body.state.onCall, true);
+  assert.equal(body.summary, 'The user is on a call.');
+  assert.ok(accesses.some((a) => a.tool === 'get_user_state'));
+  await client.close();
+});
+
+test('wait_until_available returns once the user is free', async () => {
+  const client = await connect();
+  setTimeout(() => {
+    shared.state = { ...shared.state, onCall: false };
+  }, 1500);
+  const result = await client.callTool({ name: 'wait_until_available', arguments: { timeout_seconds: 10 } });
+  assert.equal(JSON.parse(result.content[0].text).available, true);
+  await client.close();
+});
+
+test('requests without the token are refused', async () => {
+  const res = await fetch(`${base}/state`);
+  assert.equal(res.status, 401);
+});
+
+test('requests from web pages are refused even with the token', async () => {
+  const res = await fetch(`${base}/state`, { headers: { Authorization: `Bearer ${TOKEN}`, Origin: 'https://example.com' } });
+  assert.equal(res.status, 403);
+});
+
+test('the plain /state endpoint returns labels, never raw vitals', async () => {
+  const res = await fetch(`${base}/state`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.ok(!('local' in body));
+  assert.equal(typeof body.summary, 'string');
+});
