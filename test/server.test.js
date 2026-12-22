@@ -93,3 +93,24 @@ test('the plain /state endpoint returns labels, never raw vitals', async () => {
   assert.ok(!('local' in body));
   assert.equal(typeof body.summary, 'string');
 });
+
+test('wait_until_available answers straight away when the state is unknown', async () => {
+  const client = await connect();
+  const before = { ...shared };
+  shared.state = { ...shared.state, signal: 'lost', present: null, onCall: null };
+  shared.summary = 'Unspoken can\'t get a clear reading right now, so the user\'s state is unknown.';
+  const started = Date.now();
+  const result = await client.callTool({ name: 'wait_until_available', arguments: { timeout_seconds: 10 } });
+  const body = JSON.parse(result.content[0].text);
+  assert.equal(body.available, null);
+  assert.match(body.reason, /can't get a clear reading/);
+  assert.ok(Date.now() - started < 3000);
+  Object.assign(shared, before);
+  await client.close();
+});
+
+test('the hook adds nothing while there is no clear reading', () => {
+  const { hookContext } = require('../server.js');
+  assert.equal(hookContext({ sensing: true, state: { signal: 'lost', learning: false }, summary: 'x', guidance: 'y' }), null);
+  assert.match(hookContext({ sensing: true, state: { signal: 'good', learning: false }, summary: 'x', guidance: 'y' }), /Unspoken/);
+});

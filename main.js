@@ -51,20 +51,23 @@ const send = (channel, ...args) => {
 function stateWord() {
   const s = shared.state;
   if (!status.sensing) return status.pausedUntil ? 'paused' : 'off';
+  if (s?.signal === 'lost') return 'no clear reading';
   if (!s || s.learning) return 'learning';
   if (s.away) return 'away';
   if (s.onCall) return 'on a call';
   if (s.strain === 'high') return 'very strained';
   if (s.strain === 'elevated') return 'strained';
-  if (s.fatigue !== 'low') return 'tired';
+  if (s.fatigue === 'elevated') return 'tired';
+  if (s.strain == null || s.fatigue == null) return 'present';
   return 'steady';
 }
 
 function trayIcon() {
   const s = shared.state;
   let variant = 'steady';
-  if (!status.sensing || !s || s.away) variant = 'away';
-  else if (s.strain !== 'low') variant = 'strain';
+  if (!status.sensing || !s || s.signal === 'lost') variant = 'idle';
+  else if (s.away) variant = 'away';
+  else if (s.strain === 'elevated' || s.strain === 'high') variant = 'strain';
   else if (s.onCall) variant = 'call';
   return nativeImage.createFromPath(asset(`tray-${variant}.png`)).resize({ width: 32, height: 32 });
 }

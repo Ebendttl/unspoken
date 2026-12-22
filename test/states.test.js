@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StateEngine, BASELINE_MS, describe, guidance } from '../src/states.js';
+import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance } from '../src/states.js';
 
 const T0 = 1_000_000;
 
 /** Feeds a settled person (pulse 70, face visible, ~12 blinks/min) for the baseline period. */
 function settled(engine, from, ms) {
   for (let t = from; t < from + ms; t += 1000) {
+    engine.frames(30, t);
     engine.face(true, t);
     engine.pulse(70, t);
     engine.talk(false, t);
@@ -18,6 +19,7 @@ function settled(engine, from, ms) {
 
 test('learns a baseline first and reports it as learning', () => {
   const engine = new StateEngine(T0);
+  engine.frames(30, T0 + 1000);
   const { state } = engine.snapshot(T0 + 1000);
   assert.equal(state.learning, true);
   assert.match(describe(state), /still learning/);
@@ -36,6 +38,7 @@ test('a pulse well above baseline reads as strain', () => {
   const engine = new StateEngine(T0);
   let t = settled(engine, T0, BASELINE_MS + 1000);
   for (const end = t + 25_000; t < end; t += 1000) {
+    engine.frames(30, t);
     engine.face(true, t);
     engine.pulse(90, t);
   }
@@ -44,10 +47,11 @@ test('a pulse well above baseline reads as strain', () => {
   assert.match(guidance(state), /Lead with the answer/);
 });
 
-test('mostly talking over 15 seconds reads as on a call', () => {
+test('mostly talking over 20 seconds reads as on a call', () => {
   const engine = new StateEngine(T0);
   let t = settled(engine, T0, BASELINE_MS + 1000);
-  for (const end = t + 15_000; t < end; t += 1000) {
+  for (const end = t + 20_000; t < end; t += 1000) {
+    engine.frames(30, t);
     engine.face(true, t);
     engine.talk(true, t);
   }
@@ -56,10 +60,76 @@ test('mostly talking over 15 seconds reads as on a call', () => {
   assert.equal(state.focused, false);
 });
 
+test('talking a third of the time (thinking aloud) is not a call', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 1000);
+  for (const end = t + 21_000; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.face(true, t);
+    engine.talk(t % 3000 === 0, t);
+  }
+  assert.equal(engine.snapshot(t).state.onCall, false);
+});
+
+/** Feeds `ms` of clear camera time with a blink every `every` ms. */
+function blinking(engine, from, ms, every) {
+  let t = from;
+  for (const end = from + ms; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.face(true, t);
+    engine.talk(false, t);
+    if (t % every === 0) engine.blink(t);
+    engine.snapshot(t);
+  }
+  return t;
+}
+
+test('a blink surge reads as strain, even without a pulse', () => {
+  const engine = new StateEngine(T0);
+  let t = blinking(engine, T0, BASELINE_MS + 1000, 5000); // ~12 a minute, no pulse
+  t = blinking(engine, t, 2 * 60_000, 2000); // ~30 a minute
+  const { state } = engine.snapshot(t);
+  assert.equal(state.strain, 'elevated');
+  assert.equal(state.fatigue, 'low');
+});
+
+test('a blink surge that lasts ten minutes reads as tired, not strained', () => {
+  const engine = new StateEngine(T0);
+  let t = blinking(engine, T0, BASELINE_MS + 1000, 5000);
+  t = blinking(engine, t, 12 * 60_000, 2000);
+  const { state } = engine.snapshot(t);
+  assert.equal(state.fatigue, 'elevated');
+  assert.equal(state.strain, 'low');
+});
+
+test('expressions do not change the state', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 1000);
+  for (const end = t + 30_000; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.face(true, t);
+    engine.pulse(70, t);
+    engine.expression(7, 0.9, t); // "sad", confidently
+  }
+  assert.equal(engine.snapshot(t).state.strain, 'low');
+});
+
+test('implausible pulse readings are ignored', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 1000);
+  for (const end = t + 25_000; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.face(true, t);
+    engine.pulse(190, t);
+  }
+  assert.notEqual(engine.snapshot(t).state.strain, 'high');
+});
+
 test('no face for 8 seconds reads as away', () => {
   const engine = new StateEngine(T0);
   const t = settled(engine, T0, BASELINE_MS + 1000);
   engine.face(false, t);
+  for (let s = t; s <= t + 9000; s += 1000) engine.frames(30, s);
   assert.equal(engine.snapshot(t + 4000).state.away, false);
   const { state } = engine.snapshot(t + 9000);
   assert.equal(state.away, true);
@@ -69,6 +139,7 @@ test('no face for 8 seconds reads as away', () => {
 test('a face that stays visible is present even with no new face events', () => {
   const engine = new StateEngine(T0);
   const t = settled(engine, T0, BASELINE_MS + 1000);
+  for (let s = t; s <= t + 60_000; s += 1000) engine.frames(30, s);
   assert.equal(engine.snapshot(t + 60_000).state.away, false);
 });
 
@@ -78,4 +149,66 @@ test('overrides are applied and flagged', () => {
   const snap = engine.snapshot(T0 + 1000);
   assert.equal(snap.state.onCall, true);
   assert.equal(snap.overridden, true);
+});
+
+test('a stalled camera reads as unknown, not settled', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 5000);
+  // The camera stops delivering frames: no blinks, no pulse, no face events.
+  for (const end = t + 30_000; t < end; t += 1000) engine.frames(0, t);
+  const snap = engine.snapshot(t);
+  assert.equal(snap.state.signal, 'lost');
+  assert.equal(snap.state.focused, false);
+  assert.equal(snap.state.strain, null);
+  assert.equal(snap.local.blinkRate, null);
+  assert.equal(snap.local.fps, 0);
+  assert.match(describe(snap.state), /can't get a clear reading/);
+  assert.equal(guidance(snap.state), 'Work as normal.');
+});
+
+test('frames below the minimum rate count as lost, and the signal comes back with them', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 5000);
+  for (const end = t + 5000; t < end; t += 1000) engine.frames(MIN_FPS - 1, t);
+  assert.equal(engine.snapshot(t).state.signal, 'lost');
+  engine.frames(30, t);
+  assert.equal(engine.snapshot(t).state.signal, 'good');
+});
+
+test('the baseline only learns from clear camera time', () => {
+  const engine = new StateEngine(T0);
+  let t = T0;
+  for (const end = t + BASELINE_MS; t < end; t += 1000) engine.frames(0, t);
+  const snap = engine.snapshot(t);
+  assert.equal(snap.state.learning, true);
+  assert.equal(snap.learningProgress, 0);
+});
+
+test('no pulse reading leaves strain unknown and the user not focused', () => {
+  const engine = new StateEngine(T0);
+  let t = T0;
+  for (const end = t + BASELINE_MS + 30_000; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.face(true, t);
+    if (t % 5000 === 0) engine.blink(t);
+  }
+  const { state } = engine.snapshot(t);
+  assert.equal(state.signal, 'good');
+  assert.equal(state.strain, null);
+  assert.equal(state.focused, false);
+  assert.match(describe(state), /can't read their strain/);
+});
+
+test('blinks are counted per minute of clear camera time', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 5000);
+  // A 30-second gap with no frames, then a minute of clear frames with 12 blinks.
+  for (const end = t + 30_000; t < end; t += 1000) engine.frames(0, t);
+  for (const end = t + 60_000; t < end; t += 1000) {
+    engine.frames(30, t);
+    engine.pulse(70, t);
+    if (t % 5000 === 0) engine.blink(t);
+  }
+  const { local } = engine.snapshot(t);
+  assert.ok(local.blinkRate > 10 && local.blinkRate < 14, `blink rate ${local.blinkRate}`);
 });

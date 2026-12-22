@@ -138,6 +138,16 @@ body[data-platform='mac'] .bar {
   box-shadow: 0 0 0 4px rgba(169, 194, 160, 0.16);
 }
 
+/* Sensing, but no clear reading: the dot goes to lamp so a stale state is easy to spot. */
+.status[data-on='true'][data-signal='lost'] {
+  color: var(--ink-soft);
+}
+
+.status[data-on='true'][data-signal='lost']::before {
+  background: var(--lamp);
+  box-shadow: 0 0 0 4px rgba(233, 168, 107, 0.16);
+}
+
 .button {
   border: 0;
   border-radius: 999px;
@@ -300,6 +310,7 @@ body[data-platform='mac'] .bar {
   min-height: 0;
   padding: 22px 26px 20px;
   border-left: 1px solid var(--line);
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -493,6 +504,8 @@ pre {
 .fine {
   color: var(--ink-soft);
   font-size: 12px;
+  /* Long file paths (the tuning recording) wrap instead of widening the side column. */
+  overflow-wrap: anywhere;
 }
 
 code {

@@ -16,6 +16,7 @@ Call get_user_state at the start of a task, before you ask the user a question, 
 - On a call or away: keep working on anything that doesn't need them and hold your questions. wait_until_available returns when they're back.
 - Strain elevated or high: lead with the answer, keep it short, and offer to slow down. Ask how they're doing rather than assuming.
 - Tired: suggest a natural stopping point and offer a handoff note.
+- Unknown (not sensing, still learning, signal "lost", or a label that is null): work as normal and assume nothing.
 
 These are rough, non-medical signals. Never diagnose, never comment on their body or health, and don't mention the camera unless they bring it up.`;
 
@@ -38,7 +39,7 @@ function readBody(req) {
 
 /** The line a Claude Code hook adds to each prompt, or null when there's nothing useful to say. */
 function hookContext(shared) {
-  if (!shared.sensing || !shared.state || shared.state.learning) return null;
+  if (!shared.sensing || !shared.state || shared.state.learning || shared.state.signal === 'lost') return null;
   const forced = shared.overridden ? ' (set with demo controls)' : '';
   return (
     `[Unspoken, with the user's consent] ${shared.summary}${forced} Suggested: ${shared.guidance} ` +
@@ -78,7 +79,7 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
       {
         title: 'Wait until the user is available',
         description:
-          'Waits until the user is at their screen and not on a call, or until the timeout. Use it instead of asking a question while they\'re busy.',
+          'Waits until the user is at their screen and not on a call, or until the timeout. Use it instead of asking a question while they\'re busy. Returns available: null straight away when Unspoken can\'t tell.',
         inputSchema: { timeout_seconds: z.number().int().min(5).max(120).default(60) },
         annotations: { readOnlyHint: true },
       },
@@ -86,8 +87,12 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
         const started = Date.now();
         onAccess({ client, tool: 'wait_until_available', shared: `waiting up to ${timeoutSeconds}s` });
         while (Date.now() - started < timeoutSeconds * 1000) {
-          const { state } = getState();
-          if (state && state.present && !state.onCall) {
+          const { sensing, state, summary } = getState();
+          // Waiting on a state Unspoken can't read would only burn the timeout.
+          if (!sensing || !state || state.signal === 'lost') {
+            return textResult({ available: null, waited_seconds: Math.round((Date.now() - started) / 1000), reason: summary });
+          }
+          if (state.present && !state.onCall) {
             const result = { available: true, waited_seconds: Math.round((Date.now() - started) / 1000) };
             onAccess({ client, tool: 'wait_until_available', shared: 'user is available' });
             return textResult(result);

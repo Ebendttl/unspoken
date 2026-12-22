@@ -17,7 +17,7 @@ async function main() {
   });
   if (!res.ok) return;
   const shared = await res.json();
-  if (!shared.sensing || !shared.state || shared.state.learning) return;
+  if (!shared.sensing || !shared.state || shared.state.learning || shared.state.signal === 'lost') return;
   const forced = shared.overridden ? ' (set with demo controls)' : '';
   console.log(
     `[Unspoken, with the user's consent] ${shared.summary}${forced} Suggested: ${shared.guidance} ` +

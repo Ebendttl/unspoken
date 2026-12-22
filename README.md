@@ -18,8 +18,14 @@ and shares those labels, never the raw numbers, with any AI assistant you connec
 | **Tired** | Blinking much more than your usual |
 | **Focused** | Present, not on a call, no strain, not tired |
 
-Unspoken learns your usual pulse and blink rate in the first 90 seconds, then keeps adjusting
-slowly while you're settled.
+Unspoken learns your usual pulse and blink rate from the first 90 seconds of clear camera time,
+then keeps adjusting slowly while you're settled.
+
+It never guesses. If the camera delivers fewer than 10 frames a second for more than 3 seconds,
+the state's `signal` is `lost` and every label is `null` (unknown). Without a pulse reading, `strain`
+is `null`, and `fatigue` is `null` until there's a blink rate to compare with your usual. Assistants are told to treat
+unknown as "work as normal", the hook adds nothing, and `last_reading_at` says when the last clear
+reading was.
 
 ## What assistants do with it
 
@@ -134,6 +140,8 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 - `src/states.js`: turns signals into labels against your own baseline.
 - `src/renderer/`: the app window.
 - `hooks/claude-code-context.js`: Claude Code `UserPromptSubmit` hook.
+- `scripts/make-icons.py`: draws `assets/mark.svg`, the app icon and the tray icons from one set of
+  geometry (`python3 scripts/make-icons.py`, needs Pillow).
 
 ```bash
 npm test   # state logic, plus a real MCP client against the server

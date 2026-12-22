@@ -88,11 +88,11 @@ export class Aura {
 
   targets() {
     const s = this.state;
-    if (!s || s.learning) return { warmth: 0, dusk: 0, size: 0.9, light: 0.6 };
+    if (!s || s.learning || s.signal === 'lost') return { warmth: 0, dusk: 0, size: 0.9, light: s?.signal === 'lost' ? 0.4 : 0.6 };
     if (s.away) return { warmth: 0, dusk: 0.2, size: 0.75, light: 0.28 };
     return {
       warmth: s.strain === 'high' ? 1 : s.strain === 'elevated' ? 0.55 : 0,
-      dusk: s.fatigue !== 'low' ? 1 : 0,
+      dusk: s.fatigue === 'elevated' ? 1 : 0,
       size: s.strain === 'high' ? 1.18 : s.strain === 'elevated' ? 1.08 : 1,
       light: 0.85,
     };
@@ -109,7 +109,7 @@ export class Aura {
     }
 
     const away = this.state?.away;
-    const sensing = this.state && !this.state.learning;
+    const sensing = this.state && !this.state.learning && this.state.signal !== 'lost';
     // Away: a slow 12-second breath instead of a heartbeat.
     const rate = away || !sensing ? 1 / 12 : this.bpm / 60;
     this.phase = (this.phase + dt * rate) % 1;

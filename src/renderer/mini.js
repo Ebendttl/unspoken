@@ -3,7 +3,9 @@ const $ = (id) => document.getElementById(id);
 
 const TONES = {
   steady: 'sage',
+  present: 'sage',
   learning: 'lamp',
+  'no clear reading': 'idle',
   'on a call': 'lamp',
   strained: 'lamp',
   'very strained': 'ember',

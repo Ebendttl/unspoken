@@ -1,5 +1,5 @@
 import { Signals } from '../signals.js';
-import { StateEngine, BASELINE_MS, describe, guidance } from '../states.js';
+import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance } from '../states.js';
 import { Aura } from './aura.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,7 @@ signals.on('camera', ({ width, height }) => {
   cameraMode = `${width}×${height}`;
 });
 signals.on('fps', (fps) => {
+  engine?.frames(fps);
   $('cam-info').textContent = `${cameraMode} at ${fps} frames a second. Video stays on this computer.`;
 });
 signals.on('error', ({ message, retryable }) => {
@@ -139,7 +140,8 @@ function updateOnboardingLearning(snap) {
   if (document.body.dataset.onboarding !== 'learn' || !snap) return;
   $('onboard-bar').style.width = `${Math.round(snap.learningProgress * 100)}%`;
   const left = Math.max(0, Math.ceil(((1 - snap.learningProgress) * BASELINE_MS) / 1000));
-  $('onboard-time').textContent = left ? `About ${left} seconds to go.` : 'Got it.';
+  if (snap.state.signal === 'lost' && left) $('onboard-time').textContent = 'Waiting for a clear picture of your face. Learning pauses until then.';
+  else $('onboard-time').textContent = left ? `About ${left} seconds to go.` : 'Got it.';
   if (snap.learningProgress >= 1) setTimeout(() => showStep('connect'), 900);
 }
 
@@ -288,26 +290,38 @@ $('btn-clear').addEventListener('click', () => {
 
 function speak(s) {
   if (!s) return pausedUntil ? 'Unspoken is resting.' : 'Unspoken is paused.';
+  if (s.signal === 'lost') return 'Can\'t see you clearly.';
   if (s.learning) return 'Getting to know your usual.';
   if (s.away) return 'You\'ve stepped away.';
   const feel = [];
   if (s.strain === 'high') feel.push('under a lot of strain');
   else if (s.strain === 'elevated') feel.push('a little strained');
-  if (s.fatigue !== 'low') feel.push('tired');
+  if (s.fatigue === 'elevated') feel.push('tired');
   let text = s.onCall ? 'You\'re on a call' : '';
   if (feel.length) text += `${text ? ', and seem ' : 'You seem '}${feel.join(' and ')}`;
-  return text ? `${text}.` : 'You look settled and focused.';
+  if (text) return `${text}.`;
+  return s.strain == null || s.fatigue == null ? 'You\'re here. Still reading the rest.' : 'You look settled and focused.';
 }
 
 /** Why the state is what it is, in the user's own numbers. Shown only here, never shared. */
-function why(s, local, overridden) {
-  if (!s || s.learning) return '';
+function why(s, local, overridden, hint) {
+  if (!s) return '';
   if (overridden) return 'Set from the demo controls.';
+  if (s.signal === 'lost') {
+    const frames = local.fps == null ? 'no frames from the camera yet' : `the camera is sending ${local.fps} frames a second, and Unspoken needs at least ${MIN_FPS}`;
+    return `Why: ${frames}. ${hint || 'Check that no other app is using the camera.'}`;
+  }
+  if (s.learning) return '';
   const parts = [];
   const round = Math.round;
-  if (s.strain !== 'low' && local.pulse && local.baselinePulse) parts.push(`pulse ${round(local.pulse)}, your usual ${round(local.baselinePulse)}`);
-  if (s.fatigue !== 'low' && local.blinkRate && local.baselineBlinkRate) parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
-  if (s.onCall) parts.push('you\'ve been talking for most of the last 15 seconds');
+  const strained = s.strain === 'elevated' || s.strain === 'high';
+  if (strained && local.pulse && local.baselinePulse && local.pulse - local.baselinePulse >= 8) parts.push(`pulse ${round(local.pulse)}, your usual ${round(local.baselinePulse)}`);
+  if (strained && s.fatigue !== 'elevated' && local.blinkRate && local.baselineBlinkRate && local.blinkRate >= local.baselineBlinkRate * 2) {
+    parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
+  }
+  if (s.strain == null && !s.away) parts.push(`no steady pulse reading yet${hint ? ` (${hint.replace(/\.$/, '').toLowerCase()})` : ''}`);
+  if (s.fatigue === 'elevated' && local.blinkRate && local.baselineBlinkRate) parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
+  if (s.onCall) parts.push('you\'ve been talking for most of the last 20 seconds');
   if (s.away) parts.push('no face in view for a few seconds');
   return parts.length ? `Why: ${parts.join('; ')}.` : '';
 }
@@ -320,12 +334,34 @@ function setWord(id, text, tone) {
 }
 
 function renderWords(s) {
-  const known = s && !s.learning;
+  const known = s && !s.learning && s.signal !== 'lost';
   setWord('word-present', known && s.away ? 'away' : 'present', known ? (s.away ? 'dusk' : 'sage') : null);
   setWord('word-call', known && s.onCall ? 'on a call' : 'free', known && s.onCall ? 'lamp' : null);
   const strain = { low: ['steady', 'sage'], elevated: ['strained', 'lamp'], high: ['very strained', 'ember'] }[known ? s.strain : 'low'];
-  setWord('word-strain', strain[0], known ? strain[1] : null);
-  setWord('word-tired', known && s.fatigue !== 'low' ? 'tired' : 'rested', known && s.fatigue !== 'low' ? 'dusk' : null);
+  setWord('word-strain', strain ? strain[0] : 'strain unclear', known && strain ? strain[1] : null);
+  const fatigue = known ? s.fatigue : 'low';
+  setWord('word-tired', fatigue === 'elevated' ? 'tired' : fatigue == null ? 'rest unclear' : 'rested', known && fatigue === 'elevated' ? 'dusk' : null);
+}
+
+/** "Sensing", plus how old the last clear reading is once it's more than a few seconds. */
+function renderFreshness(snap) {
+  const el = $('status');
+  if (!signals.running || !snap) {
+    delete el.dataset.signal;
+    return;
+  }
+  const lost = snap.state.signal === 'lost';
+  el.dataset.signal = lost ? 'lost' : 'good';
+  if (!lost) el.textContent = 'Sensing';
+  else if (!snap.lastReadingAt) el.textContent = 'Sensing · waiting for the camera';
+  else el.textContent = `Sensing · no clear reading for ${formatAge(Date.now() - snap.lastReadingAt)}`;
+}
+
+function formatAge(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
 function setSentence(text) {
@@ -359,7 +395,10 @@ function tick() {
   const shared = {
     sensing: true,
     source: signals.running ? 'camera' : 'demo controls',
+    // When the camera last gave a clear reading; `updated_at` only says when this was published.
+    last_reading_at: snap.lastReadingAt ? new Date(snap.lastReadingAt).toISOString() : null,
     state: {
+      signal: state.signal,
       present: state.present,
       away: state.away,
       onCall: state.onCall,
@@ -383,9 +422,10 @@ function render(shared, snap) {
   renderWords(s);
   aura.setState(s);
   $('guidance').textContent = shared ? shared.guidance : 'Work as normal.';
-  $('why').textContent = snap ? why(s, snap.local, shared.overridden) : '';
+  $('why').textContent = snap ? why(s, snap.local, shared.overridden, $('hint').textContent) : '';
+  renderFreshness(snap);
 
-  $('learning').hidden = !(s?.learning && signals.running) || Boolean(document.body.dataset.onboarding);
+  $('learning').hidden = !(s?.learning && s.signal !== 'lost' && signals.running) || Boolean(document.body.dataset.onboarding);
   if (snap) $('learning-bar').style.width = `${Math.round(snap.learningProgress * 100)}%`;
   updateOnboardingLearning(snap);
 
