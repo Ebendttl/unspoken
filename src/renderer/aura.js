@@ -11,10 +11,11 @@ const NIGHT = {
   ember: [226, 113, 78],
 };
 
-// By day the glow sits on a pale ground, so it needs deeper colours to show.
+// By day the glow sits on a pale ground, so it needs deeper colours to show. Steady is sunlight
+// here instead of sage: orange and green meet in the middle as mud on white.
 const DAY = {
-  lamp: [245, 158, 66],
-  sage: [112, 184, 122],
+  lamp: [255, 163, 66],
+  sage: [255, 206, 92],
   dusk: [134, 116, 228],
   ember: [236, 88, 46],
 };
