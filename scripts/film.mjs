@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--disable-lcd-text', '--hide-scrollbars'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--disable-lcd-text', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'] });
 
 /** CSS and SVG animations keep real time; hold them to the film's clock instead. */
 const holdAnimations = (ms) => {
@@ -60,21 +60,29 @@ const holdAnimations = (ms) => {
 };
 
 async function film(shot, wanted) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, colorScheme: 'dark' });
   page.on('pageerror', (e) => console.error(shot.id, e.message));
   await page.clock.install({ time: new Date('2026-12-29T21:40:00') });
   await page.goto(`${base}/stage/`);
   await page.evaluate((id) => window.stage.load(id), shot.id);
   while (!(await page.evaluate(() => window.stage.ready()))) await new Promise((r) => setTimeout(r, 50));
   await page.clock.pauseAt(new Date('2026-12-29T21:41:00'));
-  if (shot.id === 'learn') await page.clock.runFor(shot.from * 1000);
+  // Winding forward doesn't need her drawn, except for the last seconds, when her face settles into the scene.
+  const wind = async (seconds) => {
+    await page.evaluate(() => window.stage.skip(true));
+    await page.clock.runFor(Math.max(0, seconds - 2) * 1000);
+    await page.evaluate(() => window.stage.skip(false));
+    await page.clock.runFor(Math.min(2, seconds) * 1000);
+  };
+  if (shot.id === 'learn') await wind(shot.from);
   else if (shot.scene) {
+    await page.evaluate(() => window.stage.skip(true));
     for (let i = 0; !(await page.evaluate(() => window.stage.learned())); i++) {
       if (i > 40) throw new Error(`${shot.id}: the app never finished learning`);
       await page.clock.runFor(500);
     }
     await page.evaluate(() => window.stage.scene());
-    await page.clock.runFor(shot.from * 1000);
+    await wind(shot.from);
   }
   const cdp = await page.context().newCDPSession(page);
   // Without this, the captures come out at 1280×720 whatever the page's own scale is.

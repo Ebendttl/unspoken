@@ -22,6 +22,7 @@ window.stage = {
     await document.fonts.ready;
   },
   ready: () => Boolean(shot.card || $('app').contentWindow?.unspokenDemo),
+  skip: (on) => Object.assign($('app').contentWindow.unspokenDemo, { skipping: on }),
   scene: () => $('app').contentWindow?.unspokenDemo?.setScene(shot.scene),
   learned: () => {
     const state = $('app').contentWindow?.unspokenDemo?.shared()?.state;

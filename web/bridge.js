@@ -169,6 +169,7 @@ setInterval(() => {
 let shown = false;
 setInterval(() => {
   // A stalled camera keeps showing its last picture.
+  if (window.unspokenDemo.skipping) return; // set while the film winds forward to its next shot
   if (sensing && source === 'person' && picture.ready && (person.scene !== 'stall' || !shown)) {
     emit('frame', picture.draw(person.scene));
     shown = true;
