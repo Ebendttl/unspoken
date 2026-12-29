@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script type="module">
+  import { FaceLandmarker, FilesetResolver } from '/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs';
+  // Where the face is in each picture of the sheet: 478 points as [x, y, z], in picture heights.
+  window.find = async (url, { tile, crop }) => {
+    const files = await FilesetResolver.forVisionTasks('/node_modules/@mediapipe/tasks-vision/wasm');
+    const faces = await FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: '/web/public/vision/face_landmarker.task', delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 1, minFaceDetectionConfidence: 0.3 });
+    const sheet = Object.assign(new Image(), { src: url });
+    await sheet.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = tile.w * 2;
+    canvas.height = tile.h * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    return [0, 1, 2, 3, 4].map((i) => {
+      ctx.drawImage(sheet, (i % 3) * tile.w, Math.floor(i / 3) * tile.h, tile.w, tile.h, 0, 0, canvas.width, canvas.height);
+      const [points] = faces.detect(canvas).faceLandmarks;
+      return points.map((p) => [(p.x * tile.w - crop.x) / crop.h, (p.y * tile.h - crop.y) / crop.h, (p.z * tile.w) / crop.h]);
+    });
+  };
+  window.ready = true;
+</script>
