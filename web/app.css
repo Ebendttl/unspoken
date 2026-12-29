@@ -1,0 +1,35 @@
+/* The desktop app's styles, plus what a browser and a phone need. */
+@import '../src/renderer/style.css';
+
+/* Recording writes a file on your computer, which only the desktop app can do. */
+#btn-record,
+#record-status {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  body {
+    overflow: auto;
+  }
+  .bar {
+    padding: 0 18px;
+  }
+  .wordmark .mark,
+  .wordmark span,
+  #btn-pause-hour {
+    display: none;
+  }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 440px auto;
+  }
+  .now {
+    padding: 0 20px 26px;
+  }
+  .side {
+    padding: 20px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+}
