@@ -30,7 +30,13 @@
     <main>
       <section class="intro">
         <h1>Your AI hears what you don't say.</h1>
-        <p>Unspoken is a desktop app that notices when you're on a call, away, strained or tired, and tells your AI assistant in plain words, so it can wait, be brief or suggest a break.</p>
+        <div>
+          <p>Unspoken is a desktop app that notices when you're on a call, away, strained or tired, and tells your AI assistant in plain words, so it can wait, be brief or suggest a break.</p>
+          <div class="get">
+            <a class="button" href="https://github.com/Ebendttl/unspoken/releases/latest/download/Unspoken-Setup.exe">Download for Windows</a>
+            <a href="#own">What you need first</a>
+          </div>
+        </div>
       </section>
 
       <section class="try" id="try" aria-label="Try Unspoken">
@@ -81,13 +87,18 @@
         <p class="note">The blinking rule was tuned on one recorded session of one person, so treat it as a starting point. Unspoken is not a medical device.</p>
       </section>
 
-      <section class="own">
+      <section class="own" id="own">
         <div>
           <h2>Get the whole app, pulse included</h2>
-          <p>The desktop app reads your pulse through Presage, and connects to a real AI assistant. You need Node.js 20 or newer, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video stays on your computer. Presage's sensor sends readings such as your pulse to Presage, and the app tells you so before it starts.</p>
-          <p><a class="button" href="/guide/#desktop">Follow the setup steps</a></p>
+          <p>The desktop app reads your pulse through Presage, and connects to a real AI assistant. You need 64-bit Windows, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video stays on your computer. Presage's sensor sends readings such as your pulse to Presage, and the app tells you so before it starts.</p>
+          <div class="get">
+            <a class="button" href="https://github.com/Ebendttl/unspoken/releases/latest/download/Unspoken-Setup.exe">Download for Windows</a>
+            <a class="button quiet" href="/guide/#desktop">Follow the setup steps</a>
+          </div>
+          <p class="note">158 MB. The installer isn't signed, so Windows may warn you. Choose “More info”, then “Run anyway”.</p>
         </div>
-        <pre tabindex="0">git clone https://github.com/Ebendttl/unspoken
+        <pre tabindex="0"># or run it from the code, with Node.js 20 or newer
+git clone https://github.com/Ebendttl/unspoken
 cd unspoken
 npm install
 npm start

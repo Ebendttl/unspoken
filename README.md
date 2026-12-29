@@ -7,6 +7,8 @@ person), follow the
 **[test guide](https://unspoken-mcp.vercel.app/guide/)**, or watch the
 **[66-second film](https://unspoken-mcp.vercel.app/demo/)**.
 
+**[Download for Windows](https://github.com/Ebendttl/unspoken/releases/latest/download/Unspoken-Setup.exe)** (158 MB, [release notes](https://github.com/Ebendttl/unspoken/releases/latest))
+
 [![Unspoken's window: "You're on a call." A line of light runs to "Claude Code asked how you are".](web/public/social.jpg)](https://unspoken-mcp.vercel.app)
 
 AI assistants only see your words. They can't tell you've been fighting the same failing test for
@@ -71,7 +73,15 @@ Claude adapts without having to ask.
   your pulse. Pause from the tray, the pill, the header (*Pause for an hour*), or anywhere with
   `Ctrl+Alt+U`.
 
-## Run it
+## Install it on Windows
+
+[Download the installer](https://github.com/Ebendttl/unspoken/releases/latest/download/Unspoken-Setup.exe) and open it. You need 64-bit Windows, a webcam and your own free
+[Presage API key](https://physiology.presagetech.com/auth/register), which the app asks for the first time.
+
+The installer isn't signed, so Windows may warn you: choose *More info*, then *Run anyway*. If there's no
+such choice, Smart App Control is blocking unsigned apps, and you can run Unspoken from its code instead.
+
+## Run it from the code
 
 Needs Node.js 20 or newer and a free Presage API key from
 [physiology.presagetech.com](https://physiology.presagetech.com/auth/register).
@@ -160,6 +170,9 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 `npm run installer`, from WSL with Node.js on Windows, puts `Unspoken-Setup-<version>.exe` in `release/`. It
 never contains a Presage key: each person adds their own the first time the app opens. It isn't signed, so
 Windows warns before running it.
+
+To publish a new version, attach it to a GitHub release under the name `Unspoken-Setup.exe`. The download
+links always point to the latest release's file with that name.
 
 ## How it's built
 

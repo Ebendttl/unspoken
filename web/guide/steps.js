@@ -21,9 +21,9 @@ export const PARTS = [
   {
     id: 'desktop',
     title: 'On your own camera',
-    about: 'About 12 minutes. You need Node.js 20 or newer, a webcam, and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. It was built and tuned on Windows 11.',
+    about: 'About 12 minutes. You need 64-bit Windows, a webcam, and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. It was built and tuned on Windows 11.',
     steps: [
-      { title: 'Start the app', do: 'Run these:<pre tabindex="0">git clone https://github.com/Ebendttl/unspoken\ncd unspoken\nnpm install\nnpm start</pre>', expect: 'A window opens with “Before Unspoken looks at you”. The camera light is off.' },
+      { title: 'Install the app', do: '<a href="https://github.com/Ebendttl/unspoken/releases/latest/download/Unspoken-Setup.exe">Download Unspoken for Windows</a> (158 MB) and open it. It isn\'t signed, so if Windows warns you, choose “More info”, then “Run anyway”. Read the terms, install, and open Unspoken. If Windows gives no way past the warning, or you\'d rather use the code, run these with Node.js 20 or newer:<pre tabindex="0">git clone https://github.com/Ebendttl/unspoken\ncd unspoken\nnpm install\nnpm start</pre>', expect: 'A window opens with “Before Unspoken looks at you”. The camera light is off.' },
       { title: 'Say yes, then sit still', do: 'Read what Presage receives. If you agree, press “I agree, turn on my camera” and paste your key when asked. Sit with light on your face and work as you normally would for 90 seconds.', expect: 'A bar fills while it learns your usual. It pauses if it can\'t see your face clearly. In a dim room or on slow internet there may be no pulse; the app then says it is going by your blinks, or why Presage couldn\'t load.' },
       { title: 'Leave the room', do: 'Move out of view for ten seconds, then come back.', expect: '“You\'ve stepped away.” after about eight seconds, and it recovers when you return.' },
       { title: 'Talk for a while', do: 'Read something aloud for 20 seconds.', expect: '“You\'re on a call.” It watches your lips move. It doesn\'t listen.' },
