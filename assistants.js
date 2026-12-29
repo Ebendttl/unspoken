@@ -9,7 +9,7 @@ class Assistants {
     this.file = path.join(dir, 'assistants.json');
     this.list = [];
     if (fs.existsSync(this.file)) {
-      this.list = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      this.list = this.load();
     } else {
       // Earlier versions kept a single token; keep it working as "Claude Code".
       const legacy = path.join(dir, 'token');
@@ -18,13 +18,28 @@ class Assistants {
     }
   }
 
+  /** The saved list. A damaged file is set aside, so the app still starts and nothing is lost. */
+  load() {
+    try {
+      const list = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (Array.isArray(list)) return list;
+    } catch {
+      // Fall through.
+    }
+    fs.renameSync(this.file, `${this.file}.damaged-${Date.now()}`);
+    return [];
+  }
+
   make(name, token = crypto.randomBytes(24).toString('base64url')) {
     return { id: crypto.randomUUID(), name, token, createdAt: new Date().toISOString(), lastReadAt: null };
   }
 
   save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.list, null, 2), { mode: 0o600 });
+    // Written beside the real file and swapped in, so a crash can't leave it half written.
+    const next = `${this.file}.next`;
+    fs.writeFileSync(next, JSON.stringify(this.list, null, 2), { mode: 0o600 });
+    fs.renameSync(next, this.file);
   }
 
   /** Name of the assistant that owns this token, or null. Also records when it last read. */
