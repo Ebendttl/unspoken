@@ -185,7 +185,7 @@ class NativeSignals extends EventEmitter {
     this.waitingSince = null;
     const sdk = this.create({
       apiKey: this.apiKey,
-      // Nothing about the session leaves the machine through SDK telemetry.
+      // Off, but the SDK still sends the pulse and heart-rate variability to Presage; that can't be turned off, so the consent screen says it.
       enableTelemetry: false,
       requestedMetrics: [MetricType.PULSE_RATE, MetricType.HRV, MetricType.BLINKING, MetricType.TALKING],
     });

@@ -647,7 +647,7 @@ select {
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   padding: 72px 64px 48px;
   /* Darker on the left for reading; the live aura shows through on the right. */
   background: linear-gradient(90deg, var(--ground) 0%, var(--ground) 42%, rgba(var(--veil), 0.55) 70%, rgba(var(--veil), 0.2) 100%);
@@ -675,6 +675,7 @@ body[data-onboarding] .bar {
 }
 
 .onboarding button,
+.onboarding input,
 .onboarding a {
   -webkit-app-region: no-drag;
 }
@@ -777,6 +778,33 @@ body[data-onboarding] .bar {
   display: grid;
   gap: 10px;
   color: var(--ink-soft);
+}
+
+.step a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+#key-form label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+}
+
+#key {
+  width: min(100%, 420px);
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.problem {
+  min-height: 1.5em;
+  margin: 8px 0 18px;
+  color: var(--lamp);
 }
 
 .promises strong {

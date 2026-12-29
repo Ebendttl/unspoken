@@ -4,7 +4,7 @@
  *
  * Everything is relative to the person's own baseline, learned during the
  * first minute and a half of clear camera time and then updated slowly while
- * they're settled. Raw vitals never leave this module's caller; `snapshot()`
+ * they're settled. Assistants never get raw vitals; `snapshot()`
  * only returns labels.
  *
  * When the camera isn't delivering usable frames, the state is reported as

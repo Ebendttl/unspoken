@@ -81,7 +81,7 @@
               <dt>Blinks a minute</dt><dd id="local-blinks">—</dd>
               <dt>Your usual</dt><dd id="local-baseline-blinks">—</dd>
             </dl>
-            <p class="fine">These numbers never leave this computer. Assistants only get the words on the left.</p>
+            <p class="fine">Assistants never see these numbers, only the words on the left. In the desktop app, Presage's sensor also sends your pulse and heart-rate variability to Presage.</p>
             <button id="btn-record" class="button quiet">Record 10 minutes for tuning</button>
             <p id="record-status" class="fine"></p>
           </div>
@@ -112,6 +112,7 @@
     <div class="onboarding" id="onboarding" hidden>
       <ol class="steps" aria-label="Setting up Unspoken">
         <li data-step="letter">Consent</li>
+        <li data-step="key">Your key</li>
         <li data-step="learn">Your usual</li>
         <li data-step="connect">Your AI</li>
       </ol>
@@ -125,16 +126,31 @@
           <em>on a call</em> or <em>strained</em>, so the AI assistants you connect can adapt to you.
         </p>
         <ul class="promises">
-          <li><strong>No account, ever.</strong> Nothing to sign up for. Unspoken lives on this computer.</li>
-          <li><strong>Assistants get words, not numbers.</strong> Your pulse never leaves this computer.</li>
+          <li><strong>Video stays here.</strong> Your camera's picture is read on this computer and never sent or saved.</li>
+          <li><strong>Assistants get words, not numbers.</strong> They never see your pulse.</li>
+          <li><strong>Presage gets your readings.</strong> Unspoken uses Presage's sensor. While it runs, it sends your pulse, heart-rate variability and similar readings to Presage in the United States, which stores them and has its AI provider, Anthropic, analyse them. This can't be turned off. <a href="https://presagetech.com/legal/privacy-policy" target="_blank">Presage's policy</a></li>
           <li><strong>You see every read.</strong> Each time an assistant asks, it's listed in the app.</li>
-          <li><strong>Nothing about you is kept.</strong> No video, no images, and no history unless you record a session yourself. SDK telemetry is off.</li>
-          <li><strong>It's not medical.</strong> Rough signals for a better conversation, nothing more.</li>
+          <li><strong>Unspoken keeps no history</strong> unless you record a session yourself.</li>
+          <li><strong>It's for adults, and it's not medical.</strong> You must be 18 or older. Never use it to diagnose or treat anything.</li>
         </ul>
         <div class="step-actions">
-          <button id="btn-consent" class="button">Turn on my camera</button>
+          <button id="btn-consent" class="button">I agree, turn on my camera</button>
           <button id="btn-no-camera" class="link">Look around first</button>
         </div>
+      </section>
+
+      <section class="step" data-step="key" hidden>
+        <h2>Add your Presage key</h2>
+        <p class="lede">Unspoken reads your pulse with Presage's sensor, which needs a key of your own. <a href="https://physiology.presagetech.com/auth/register" target="_blank">Get one from Presage</a>, then paste it here. It's locked away on this computer and only ever used with Presage.</p>
+        <form id="key-form">
+          <label for="key">Presage API key</label>
+          <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-problem" />
+          <p id="key-problem" class="problem" role="alert"></p>
+          <div class="step-actions">
+            <button class="button">Save and start</button>
+            <button id="btn-key-later" type="button" class="link">Later</button>
+          </div>
+        </form>
       </section>
 
       <section class="step" data-step="learn" hidden>

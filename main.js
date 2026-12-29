@@ -1,10 +1,11 @@
-const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, safeStorage, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Assistants } = require('./assistants');
 const { findClaudeHomes, connect, disconnect, isConnected } = require('./connect');
 const { NativeSignals } = require('./native-signals');
 const { startServer } = require('./server');
+const { Setup } = require('./setup');
 
 // The app outlives the terminal it was started from. Printing to a closed one must not stop it.
 for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});
@@ -32,6 +33,8 @@ const HOST = process.env.UNSPOKEN_HOST || '127.0.0.1';
 const PORT = Number(process.env.UNSPOKEN_PORT) || 7341;
 const BASE_URL = `http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PORT}`;
 const PAUSE_SHORTCUT = 'CommandOrControl+Alt+U';
+// The only pages the app's own links may open, in the browser.
+const LINKS = new Set(['https://physiology.presagetech.com/auth/register', 'https://presagetech.com/legal/privacy-policy']);
 const asset = (name) => path.join(__dirname, 'assets', name);
 
 // One Unspoken at a time: a second launch just brings the first to the front.
@@ -164,6 +167,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 
   const assistants = new Assistants(app.getPath('userData'));
+  const setup = new Setup(app.getPath('userData'), safeStorage);
 
   // UNSPOKEN_DEMO='{"strain":"high","onCall":true}' starts straight into a forced state.
   let demo = null;
@@ -178,6 +182,8 @@ app.whenReady().then(async () => {
     baseUrl: BASE_URL,
     demo,
     onboarded: fs.existsSync(onboarded),
+    consented: setup.consented,
+    hasKey: Boolean(setup.key),
     pauseShortcut: PAUSE_SHORTCUT.replace('CommandOrControl', process.platform === 'darwin' ? 'Cmd' : 'Ctrl'),
   }));
   // The system's window buttons sit on the app's own bar, so they change colour with it.
@@ -187,6 +193,8 @@ app.whenReady().then(async () => {
     if (!isMac) win?.setTitleBarOverlay?.({ color: ground, symbolColor: symbols, height: 56 });
   });
   ipcMain.handle('unspoken:onboarded', () => fs.writeFileSync(onboarded, new Date().toISOString()));
+  ipcMain.handle('unspoken:consent', () => setup.consent());
+  ipcMain.handle('unspoken:save-key', (_event, key) => setup.saveKey(key));
 
   ipcMain.on('unspoken:state', (_event, next) => {
     // Local numbers go to the tuning recording only, never to assistants.
@@ -274,8 +282,10 @@ app.whenReady().then(async () => {
   }
   signals.on('frame', (frame) => win?.webContents.send('unspoken:frame', frame));
   ipcMain.handle('unspoken:start', () => {
-    if (!process.env.PRESAGE_API_KEY) throw new Error('No Presage API key found. Copy .env.example to .env and set PRESAGE_API_KEY.');
-    signals.start(process.env.PRESAGE_API_KEY);
+    // The window asks for both first; this makes sure nothing can skip that.
+    if (!setup.consented) throw new Error('Unspoken needs your agreement before it turns the camera on.');
+    if (!setup.key) throw new Error('Unspoken needs your Presage key first.');
+    signals.start(setup.key);
   });
   ipcMain.handle('unspoken:stop', () => signals.stop());
   app.on('before-quit', () => {
@@ -316,6 +326,11 @@ app.whenReady().then(async () => {
       contextIsolation: true,
       sandbox: true,
     },
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (LINKS.has(url)) shell.openExternal(url);
+    return { action: 'deny' };
   });
 
   // Renderer warnings and errors go to the terminal, where they're easy to report.

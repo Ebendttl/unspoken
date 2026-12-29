@@ -34,7 +34,7 @@ let claude = { label: 'in this demo', home: 'demo', connected: true };
 let assistants = [{ id: 'claude', name: 'Claude Code', createdAt: new Date().toISOString(), lastReadAt: null }];
 
 window.unspoken = {
-  getConfig: async () => ({ baseUrl: 'http://127.0.0.1:7341', demo: null, onboarded: true, pauseShortcut: 'Ctrl+Alt+U' }),
+  getConfig: async () => ({ baseUrl: 'http://127.0.0.1:7341', demo: null, onboarded: true, consented: true, hasKey: true, pauseShortcut: 'Ctrl+Alt+U' }),
   markOnboarded: async () => {},
 
   startSensing: async () => {

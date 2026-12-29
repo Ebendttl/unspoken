@@ -40,17 +40,22 @@ signals.on('fps', (fps) => {
   engine?.frames(fps);
   $('cam-info').textContent = `${cameraMode} at ${fps} frames a second. Video stays on this device.`;
 });
-signals.on('error', ({ message, retryable }) => {
-  if (!retryable) {
-    stopSensing();
-    $('hint').textContent = message;
-  }
+const BAD_KEY = 2; // SmartSpectra's kAuthenticationFailed
+
+signals.on('error', ({ code, message, retryable }) => {
+  if (retryable) return;
+  stopSensing();
+  $('hint').textContent = message;
+  if (code === BAD_KEY) askForKey('Presage didn\'t accept that key. Check it, or make a new one.');
 });
 
 // ---------------------------------------------------------------------------
 // Sensing on, off, and paused for a while
 
 async function startSensing() {
+  // Whatever asked for the camera (the button, the tray, a shortcut), these come first.
+  if (!config.consented) return showStep('letter');
+  if (!config.hasKey) return askForKey();
   clearTimeout(resumeTimer);
   pausedUntil = null;
   engine = new StateEngine(Date.now(), { baselineMs: window.unspoken.baselineMs });
@@ -60,10 +65,13 @@ async function startSensing() {
   try {
     await signals.start($('cam'));
   } catch (err) {
-    $('hint').textContent = `Couldn't start the camera: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
+    $('hint').textContent = `Couldn't start the camera: ${plain(err)}`;
     await stopSensing();
   }
 }
+
+/** What went wrong, without the wrapping Electron adds. */
+const plain = (err) => err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 async function stopSensing() {
   await signals.stop();
@@ -114,7 +122,7 @@ $('btn-hide-face').addEventListener('click', () => {
 function showStep(name) {
   $('onboarding').hidden = false;
   for (const step of document.querySelectorAll('.onboarding .step')) step.hidden = step.dataset.step !== name;
-  const order = ['letter', 'learn', 'connect'];
+  const order = ['letter', 'key', 'learn', 'connect'];
   for (const li of document.querySelectorAll('.steps li')) {
     const i = order.indexOf(li.dataset.step);
     li.dataset.state = i < order.indexOf(name) ? 'done' : i === order.indexOf(name) ? 'current' : 'next';
@@ -126,13 +134,42 @@ function showStep(name) {
 function finishOnboarding() {
   $('onboarding').hidden = true;
   delete document.body.dataset.onboarding;
+  config.onboarded = true;
   window.unspoken.markOnboarded();
 }
 
-$('btn-consent').addEventListener('click', async () => {
-  showStep('learn');
+/** Both answers given: turn the camera on, and learn their usual if this is the first time. */
+async function begin() {
+  if (config.onboarded) finishOnboarding();
+  else showStep('learn');
   await startSensing();
+}
+
+function askForKey(problem = '') {
+  showStep('key');
+  $('key-problem').textContent = problem;
+  $('key').focus();
+}
+
+$('btn-consent').addEventListener('click', async () => {
+  await window.unspoken.consent();
+  config.consented = true;
+  if (config.hasKey) await begin();
+  else askForKey();
 });
+$('key-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await window.unspoken.saveKey($('key').value);
+  } catch (err) {
+    $('key-problem').textContent = plain(err);
+    return;
+  }
+  $('key').value = '';
+  config.hasKey = true;
+  await begin();
+});
+$('btn-key-later').addEventListener('click', finishOnboarding);
 $('btn-no-camera').addEventListener('click', finishOnboarding);
 $('btn-learn-skip').addEventListener('click', () => showStep('connect'));
 $('btn-finish').addEventListener('click', finishOnboarding);
@@ -536,7 +573,7 @@ window.unspoken.onAccess((entry) => {
     applyOverrides();
     aura.setPulse(config.demo.pulse || 72);
     if (config.demo.step) showStep(config.demo.step);
-  } else if (!config.onboarded) {
+  } else if (!config.onboarded || !config.consented) {
     showStep('letter');
   }
 

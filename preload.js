@@ -5,6 +5,8 @@ const on = (channel) => (callback) => ipcRenderer.on(channel, (_event, ...args) 
 contextBridge.exposeInMainWorld('unspoken', {
   getConfig: () => ipcRenderer.invoke('unspoken:config'),
   markOnboarded: () => ipcRenderer.invoke('unspoken:onboarded'),
+  consent: () => ipcRenderer.invoke('unspoken:consent'),
+  saveKey: (key) => ipcRenderer.invoke('unspoken:save-key', key),
 
   startSensing: () => ipcRenderer.invoke('unspoken:start'),
   stopSensing: () => ipcRenderer.invoke('unspoken:stop'),
