@@ -212,3 +212,10 @@ test('blinks are counted per minute of clear camera time', () => {
   const { local } = engine.snapshot(t);
   assert.ok(local.blinkRate > 10 && local.blinkRate < 14, `blink rate ${local.blinkRate}`);
 });
+
+test('what assistants read never names a body signal', () => {
+  const base = { signal: 'good', learning: false, away: false, present: true, onCall: false, strain: 'low', fatigue: 'low' };
+  for (const state of [{ ...base, fatigue: 'elevated' }, { ...base, strain: 'high' }, { ...base, strain: null }, { ...base, fatigue: null }]) {
+    assert.doesNotMatch(`${describe(state)} ${guidance(state)}`, /blink|pulse|heart|breath|\d/i);
+  }
+});

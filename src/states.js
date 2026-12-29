@@ -204,7 +204,7 @@ export function describe(state) {
   const parts = [];
   if (state.onCall) parts.push('is on a call');
   if (state.strain === 'elevated' || state.strain === 'high') parts.push(`shows ${state.strain} strain compared with their usual`);
-  if (state.fatigue === 'elevated') parts.push('looks tired (blinking more than usual)');
+  if (state.fatigue === 'elevated') parts.push('looks tired');
   if (parts.length) return `The user ${parts.join(', and ')}.`;
   const unknown = [state.strain == null && 'strain', state.fatigue == null && 'tiredness'].filter(Boolean);
   if (unknown.length) return `The user is at their screen; Unspoken can't read their ${unknown.join(' or ')} right now.`;
