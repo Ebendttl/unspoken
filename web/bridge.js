@@ -7,6 +7,7 @@ import { Person, SCENES } from './sim.js';
 import { Sketch } from './sketch.js';
 
 const STEP_MS = 50;
+const CATCH_UP_MS = 500; // after a long pause, such as a hidden tab, carry on rather than jump ahead
 const FRAME_MS = 66;
 
 const person = new Person();
@@ -107,9 +108,13 @@ window.unspokenDemo = {
   onUpdate: on('update'),
 };
 
+// Follows real time rather than counting ticks, which come late on a slow phone.
+let ticked = performance.now();
 setInterval(() => {
+  const now = performance.now();
   const { speed } = SCENES[person.scene];
-  carry += (STEP_MS / 1000) * speed;
+  carry += (Math.min(now - ticked, CATCH_UP_MS) / 1000) * speed;
+  ticked = now;
   while (carry >= 1) {
     carry -= 1;
     clock += 1000;
