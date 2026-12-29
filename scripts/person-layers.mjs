@@ -170,7 +170,7 @@ export function desk(file, seat) {
       const light = (r + g + b) / 3;
       const hand = inside(left, x, y) || inside(right, x, y);
       if (!hand && sleeves.some((s) => inside(s, x, y))) mask[y * w + x] = 1;
-      else if (hand) mask[y * w + x] = y < 757 || alongFinger(x, y) || (r - b > 0.31 * r && r > 62) || (light < 62 && r - b > 14) ? 1 : 0;
+      else if (hand) mask[y * w + x] = y < 757 || alongFinger(x, y) || (r - b > 0.31 * r && r > 62) || (y < 796 && light < 62 && r - b > 14) ? 1 : 0;
       else if (y < EDGE) {
         const bg = behind(x, y).reduce((s, v) => s + v, 0) / 3;
         const neck = inside(collar, x, y);
@@ -277,7 +277,7 @@ export function heads(file) {
         const neck = y > cy + 95;
         const jumper = neck && light > 118 && r - b < 62;
         const beside = Math.abs(x - cx) > (x > cx ? 69 : 76) && y > cy + 12; // the lamp's light on the wall
-        if (jumper || beside || !(near(x, y) || (neck && Math.abs(x - 210.5) < 50))) continue;
+        if (jumper || beside || !(near(x, y) || (neck && Math.abs(x - 210.5) < 47.5))) continue;
         matte[p] = clamp(Math.max((dark - 9) / 34, light < 165 ? (red - 16) / 26 : 0));
         mask[p] = matte[p] > 0.5 ? 1 : 0;
       }

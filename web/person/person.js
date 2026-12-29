@@ -1,7 +1,8 @@
 /**
  * Draws the simulated person as a live camera would see her: at her desk, working on her laptop.
- * She is made of photographs in layers. The room stays still. Her body leans and breathes, and her
- * hands and each finger move on their own. Her head turns freely, blending between five expressions.
+ * She is made of photographs in layers. The room stays still, and her shoulders stay level. Her
+ * hands and each finger move on their own. Her head tilts in one piece and never changes size; turning
+ * moves the features inside its outline, and five expressions blend into each other.
  * See README.md for where the pictures came from.
  */
 import { Manner } from './manner.js';
@@ -16,15 +17,10 @@ vec4 screen(vec2 p) {
   return vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 0.0, 1.0);
 }`;
 
-/** Leaning in or back: everything above the desk grows or shrinks from where her elbows rest. */
+/** She moves without ever changing size: a camera on a desk sees the same head and shoulders all day. */
 const LEAN = `
-uniform float u_close;
 uniform vec2 u_lean, u_out;
-vec2 lean(vec2 p, float up) {
-  vec2 pivot = vec2(640.0, 790.0);
-  p = mix(p, pivot + (p - pivot) * (1.0 + 0.055 * u_close) + vec2(0.0, 9.0 * u_close), up);
-  return p + u_lean * up + u_out;
-}`;
+vec2 lean(vec2 p, float up) { return p + u_lean * up + u_out; }`;
 
 const ROOM = [`
 attribute vec2 a_p;
@@ -54,7 +50,7 @@ attribute vec2 a_p;
 uniform vec4 u_finger[8];  // knuckle, then tip
 uniform float u_lift[8];
 uniform vec3 u_left, u_right; // each hand: across, down, turn
-uniform float u_breath, u_sway;
+uniform float u_breath;
 uniform float u_behind;    // 1 to draw only the wool behind her hands, which shows when they lift
 varying vec2 v_p, v_at;
 ${SCREEN}
@@ -77,12 +73,10 @@ void main() {
   go += hand(a_p, u_left, vec2(480.0, 735.0), down * smoothstep(335.0, 470.0, a_p.x) * (1.0 - smoothstep(604.0, 652.0, a_p.x)));
   go += hand(a_p, u_right, vec2(808.0, 735.0), down * (1.0 - smoothstep(815.0, 945.0, a_p.x)) * smoothstep(640.0, 688.0, a_p.x));
   p += go * (1.0 - u_behind);
-  // Breath lifts her shoulders and fills her chest; swaying lifts one shoulder and drops the other.
+  // Her shoulders stay level and still; breath only fills her chest, below them.
   float up = 1.0 - smoothstep(500.0, 748.0, a_p.y);
-  float shoulder = smoothstep(50.0, 190.0, abs(a_p.x - 640.0)) * up;
-  p.y -= u_breath * (0.45 * up + 0.75 * shoulder);
-  p.y -= u_sway * (a_p.x - 640.0) / 190.0 * up;
-  p.x += u_breath * 0.35 * (a_p.x - 640.0) / 190.0 * up;
+  float chest = smoothstep(480.0, 580.0, a_p.y) * (1.0 - smoothstep(620.0, 740.0, a_p.y)) * (1.0 - smoothstep(60.0, 150.0, abs(a_p.x - 640.0)));
+  p.y -= u_breath * chest;
   v_p = p;
   v_at = a_p;
   gl_Position = screen(lean(p, up));
@@ -106,13 +100,13 @@ void main() {
 }`];
 
 const HEAD = [`
-attribute vec4 a_at;     // x, y, depth, how firmly it follows the head
+attribute vec4 a_at;     // x, y, depth (not used), how firmly it follows the head
 attribute vec2 a_parts;  // eyes, mouth
 attribute vec4 a_shut, a_ah, a_oh, a_strain; // each: how far it moves, then where it is in that picture
 uniform float u_blink, u_ah, u_oh, u_strain, u_smile, u_brow;
 uniform vec2 u_mouth;    // where her mouth is, at rest
 uniform vec4 u_eyes;     // where her eyes are
-uniform vec3 u_turn;     // yaw, pitch, roll
+uniform vec3 u_turn;     // how far her features slide across and down, then tilt
 uniform vec2 u_shift;
 uniform vec2 u_neck;
 uniform vec3 u_head;     // where the middle of her eyes goes in the photograph, and the size of her head
@@ -128,7 +122,10 @@ float bump(vec2 d, vec2 size) {
 void main() {
   float ah = u_ah * a_parts.y, oh = u_oh * a_parts.y, shut = u_blink * a_parts.x;
   float near = a_at.w;
-  vec2 p = a_at.xy + a_strain.xy * u_strain * near * (1.0 - ah - oh) + a_ah.xy * ah + a_oh.xy * oh;
+  // 1 in the middle of her face, falling to 0 before the edge of her hair and jaw.
+  float inside = 1.0 - smoothstep(0.3, 1.0, length((a_at.xy - (u_eyes.xy + u_eyes.zw) * 0.5 - vec2(0.0, 0.03)) / vec2(0.27, 0.38)));
+  float strain = u_strain * smoothstep(0.0, 0.35, inside); // her frown, never another picture's hair
+  vec2 p = a_at.xy + a_strain.xy * strain * (1.0 - ah - oh) + a_ah.xy * ah + a_oh.xy * oh;
   p = mix(p, a_at.xy + a_shut.xy, shut);
   // A smile pulls the corners of the mouth out and up, and lifts the cheeks. Brows rise with the skin above them.
   vec2 m = a_at.xy - u_mouth;
@@ -139,20 +136,18 @@ void main() {
   p += u_smile * near * vec2(way * 0.017 * corner, -0.028 * corner - 0.011 * cheek + 0.004 * under);
   float brows = bump(vec2(a_at.x - u_eyes.x, a_at.y - u_eyes.y + 0.075), vec2(0.075, 0.045)) + bump(vec2(a_at.x - u_eyes.z, a_at.y - u_eyes.w + 0.075), vec2(0.075, 0.045));
   p.y -= u_brow * near * 0.017 * min(1.0, brows);
-  // The sides of the head are held a little nearer than they are, or a turn would fold the jaw over itself.
-  float depth = a_at.z < 0.0 ? a_at.z : 0.05 * a_at.z / (0.05 + a_at.z);
-  vec3 q = vec3(p - u_neck, depth);
-  float cy = cos(u_turn.x), sy = sin(u_turn.x), cp = cos(u_turn.y), sp = sin(u_turn.y);
-  q = vec3(q.x * cy + q.z * sy, q.y, q.z * cy - q.x * sy);
-  q = vec3(q.x, q.y * cp - q.z * sp, q.z);
+  // Turning and nodding slide her features across her head, most in the middle and not at all at its outline,
+  // so the head keeps its shape. Tilting turns all of it, in one piece.
+  p += u_turn.xy * inside;
   float cr = cos(u_turn.z), sr = sin(u_turn.z);
-  q.xy = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
-  p = mix(p, q.xy + u_neck + u_shift, near);
+  vec2 q = p - u_neck;
+  q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+  p = mix(p, q + u_neck + u_shift, near);
   vec2 middle = (u_eyes.xy + u_eyes.zw) * 0.5;
   v_rest_shut = vec4(a_at.xy, a_shut.zw);
   v_ah_oh = vec4(a_ah.zw, a_oh.zw);
   v_strain = a_strain.zw;
-  v_mix = vec4(shut, ah, oh, u_strain);
+  v_mix = vec4(shut, ah, oh, strain);
   gl_Position = screen(lean(u_head.xy + (p - middle) * u_head.z, 1.0));
 }`, `
 precision highp float;
@@ -318,20 +313,20 @@ export class Person {
       const light = { u_time: (t * 7) % 97, u_dim: now.dim, u_glow: now.glow };
       // When she goes, she rises a little and leaves past the bookshelf.
       const gone = now.gone * now.gone * (3 - 2 * now.gone);
-      const leaning = { u_close: now.close, u_lean: [now.x * 420, now.y * 260 - 2.2 * now.breath], u_out: [gone * 900, 0] };
+      const leaning = { u_lean: [now.x * 130, 0], u_out: [gone * 900, 0] };
       this.paint(this.room, { ...light, u_front: 0 });
       if (now.gone < 0.995) {
         this.body.use();
         this.gl.uniform1fv(this.body.at('u_lift[0]'), now.fingers);
-        const torso = { ...light, ...leaning, u_breath: 4 * now.breath, u_sway: 7 * now.body, u_left: now.left, u_right: now.right };
+        const torso = { ...light, ...leaning, u_breath: 2.5 * now.breath, u_left: now.left, u_right: now.right };
         this.paint(this.body, { ...torso, u_behind: 1 });
         this.paint(this.body, { ...torso, u_behind: 0 });
         this.paint(this.head, {
           ...light, ...leaning,
           u_blink: now.blink, u_ah: now.ah, u_oh: now.oh, u_strain: now.strain, u_smile: now.smile, u_brow: now.brow,
           u_gaze: [0.0155 * now.gazeX, 0.0075 * now.gazeY],
-          u_turn: [now.yaw * 1.5, now.pitch * 1.25 + (now.ah + now.oh) * 0.015, now.roll * 1.2],
-          u_shift: [now.x * 0.25, now.pitch * 0.1 - 0.004 * now.breath],
+          u_turn: [0.05 * Math.tanh(now.yaw * 3.2), 0.032 * Math.tanh(now.pitch * 4), now.roll * 0.8],
+          u_shift: [now.x * 0.2 + now.yaw * 0.03, 0.3 * now.y + now.pitch * 0.05],
         });
       }
       this.paint(this.room, { ...light, u_front: 1 });

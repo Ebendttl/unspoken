@@ -18,10 +18,10 @@ const drift = (t, seed) => (Math.sin(t * 0.61 + seed) + Math.sin(t * 1.07 + seed
  * At rest: looking at her screen, which is just under the camera. Angles in radians; lids, smile, brow, ah and oh
  * from 0 to 1. `type`, `scroll` and `drum` are how busy her hands are at each; `rise` lifts them off the keys.
  */
-const REST = { yaw: 0, pitch: 0.02, roll: 0, gazeX: 0, gazeY: 0.12, x: 0, y: 0, close: 0, body: 0, chest: 0, smile: 0.08, brow: 0, strain: 0, lids: 0, ah: 0, oh: 0, dim: 0, gone: 0, glow: 0.45, type: 0, scroll: 0, drum: 0, rise: 0 };
+const REST = { yaw: 0, pitch: 0.02, roll: 0, gazeX: 0, gazeY: 0.12, x: 0, y: 0, chest: 0, smile: 0.08, brow: 0, strain: 0, lids: 0, ah: 0, oh: 0, dim: 0, gone: 0, glow: 0.45, type: 0, scroll: 0, drum: 0, rise: 0 };
 
 /** How quickly each part answers, in swings a second. */
-const PACE = { yaw: 1.25, pitch: 1.5, roll: 1, gazeX: 7, gazeY: 7, x: 0.8, y: 1.1, close: 0.7, body: 1.1, chest: 0.7, smile: 1.5, brow: 2.6, strain: 0.9, lids: 1.6, ah: 6, oh: 6, dim: 0.5, gone: 0.42, glow: 2.4, type: 4, scroll: 4, drum: 4, rise: 1.3 };
+const PACE = { yaw: 1.25, pitch: 1.5, roll: 1, gazeX: 7, gazeY: 7, x: 0.8, y: 1.1, chest: 0.7, smile: 1.5, brow: 2.6, strain: 0.9, lids: 1.6, ah: 6, oh: 6, dim: 0.5, gone: 0.42, glow: 2.4, type: 4, scroll: 4, drum: 4, rise: 1.3 };
 
 /**
  * The things she does. Each is a list of [seconds to hold, what changes], one after another;
@@ -35,8 +35,8 @@ const ACTS = {
     const near = rand(0.2, 0.9);
     for (let line = 0; line < lines; line++) {
       const down = 0.05 + line * 0.22;
-      for (const across of [-0.85, -0.3, 0.3, 0.8]) steps.push([rand(0.17, 0.3), { gazeX: across, gazeY: down, yaw: across * 0.15, pitch: 0.03 + line * 0.035, close: near, scroll: 1, glow: 0.6 }]);
-      if (line % 2) steps.push([0.16, { gazeY: 0.5, yaw: 0.05, pitch: 0.06, close: near, scroll: 1, glow: 0.1 }], [0.14, { gazeY: 0, close: near, scroll: 1, glow: 1 }]);
+      for (const across of [-0.85, -0.3, 0.3, 0.8]) steps.push([rand(0.17, 0.3), { gazeX: across, gazeY: down, yaw: across * 0.15, pitch: 0.03 + line * 0.035, scroll: 1, glow: 0.6 }]);
+      if (line % 2) steps.push([0.16, { gazeY: 0.5, yaw: 0.05, pitch: 0.06, scroll: 1, glow: 0.1 }], [0.14, { gazeY: 0, scroll: 1, glow: 1 }]);
     }
     return steps;
   },
@@ -45,7 +45,7 @@ const ACTS = {
     const s = side();
     return [
       [0.13, { gazeX: s * 0.95, gazeY: 0.05 }],
-      [rand(0.9, 1.7), { gazeX: s * 0.5, gazeY: 0.12, yaw: s * 0.36, roll: s * -0.05, x: s * 0.04, body: s * 0.8, type: 0.7, glow: 0.12 }],
+      [rand(0.9, 1.7), { gazeX: s * 0.5, gazeY: 0.12, yaw: s * 0.36, roll: s * -0.05, x: s * 0.04, type: 0.7, glow: 0.12 }],
       [0.14, { gazeX: s * -0.45, yaw: s * 0.28, glow: 0.3 }],
     ];
   },
@@ -54,20 +54,20 @@ const ACTS = {
     const steps = [];
     for (let burst = Math.round(rand(1, 3)); burst > 0; burst--) {
       const s = side();
-      for (let i = Math.round(rand(7, 13)); i > 0; i--) steps.push([rand(0.1, 0.19), { gazeX: rand(-0.5, 0.5), gazeY: 0.8, pitch: 0.17 + rand(-0.05, 0.05), yaw: s * 0.05 + rand(-0.08, 0.08), roll: s * 0.03, lids: 0.18, body: rand(-1, 1), close: 0.5, type: 1, glow: rand(0.4, 0.8) }]);
-      for (let i = Math.round(rand(3, 6)); i > 0; i--) steps.push([rand(0.16, 0.28), { gazeX: -0.7 + i * 0.25, gazeY: 0.15, yaw: rand(-0.06, 0.06), pitch: rand(-0.01, 0.04), body: rand(-0.7, 0.7), close: 0.8, type: 1, glow: rand(0.6, 1) }]);
+      for (let i = Math.round(rand(7, 13)); i > 0; i--) steps.push([rand(0.1, 0.19), { gazeX: rand(-0.5, 0.5), gazeY: 0.8, pitch: 0.17 + rand(-0.05, 0.05), yaw: s * 0.05 + rand(-0.08, 0.08), roll: s * 0.03, lids: 0.18, type: 1, glow: rand(0.4, 0.8) }]);
+      for (let i = Math.round(rand(3, 6)); i > 0; i--) steps.push([rand(0.16, 0.28), { gazeX: -0.7 + i * 0.25, gazeY: 0.15, yaw: rand(-0.06, 0.06), pitch: rand(-0.01, 0.04), type: 1, glow: rand(0.6, 1) }]);
     }
     return steps;
   },
   /** Something catches her out: she comes right up to the screen to make sure. */
   peer: () => [
-    [0.25, { brow: 0.7, close: 0.8, glow: 0.7 }],
-    [rand(0.9, 1.4), { strain: 0.35, close: 2, pitch: 0.05, gazeX: rand(-0.4, 0.4), lids: 0.16, scroll: 1, glow: 1 }],
-    [rand(0.4, 0.7), { strain: 0.2, close: 2, scroll: 1, gazeX: rand(-0.6, 0.6), lids: 0.14, glow: 1 }],
+    [0.25, { brow: 0.7, glow: 0.7 }],
+    [rand(0.9, 1.4), { strain: 0.35, pitch: 0.05, gazeX: rand(-0.4, 0.4), lids: 0.16, scroll: 1, glow: 1 }],
+    [rand(0.4, 0.7), { strain: 0.2, scroll: 1, gazeX: rand(-0.6, 0.6), lids: 0.14, glow: 1 }],
   ],
   /** Sits back to take it in. */
   sitBack: () => [
-    [rand(1.2, 2), { type: 0, close: -1.4, y: 0.014, pitch: -0.05, roll: side() * 0.05, chest: 0.7, brow: 0.25, smile: 0.35, glow: 0.2 }],
+    [rand(1.2, 2), { type: 0, y: 0.014, pitch: -0.05, roll: side() * 0.05, chest: 0.7, brow: 0.25, smile: 0.35, glow: 0.2 }],
   ],
   /** Rolls a stiff neck, one side and then the other. */
   stretch() {
@@ -90,11 +90,11 @@ const ACTS = {
   think() {
     const s = side();
     return [
-      [rand(1.3, 2.2), { gazeX: s * 0.7, gazeY: -0.75, yaw: s * 0.26, pitch: -0.11, roll: s * 0.12, close: -0.6, brow: 0.35, oh: 0.08, drum: 1, type: 0 }],
+      [rand(1.3, 2.2), { gazeX: s * 0.7, gazeY: -0.75, yaw: s * 0.26, pitch: -0.11, roll: s * 0.12, brow: 0.35, oh: 0.08, drum: 1, type: 0 }],
       [0.35, { gazeX: 0, gazeY: 0.1, brow: 0.8, pitch: -0.02 }],
       [0.22, { smile: 0.9, pitch: 0.14, brow: 0.2 }],
       [0.22, { smile: 0.9, pitch: -0.03, brow: 0.3 }],
-      [rand(0.8, 1.3), { smile: 0.8, pitch: 0.12, gazeY: 0.5, close: 0.8, type: 1, glow: 0.8 }],
+      [rand(0.8, 1.3), { smile: 0.8, pitch: 0.12, gazeY: 0.5, type: 1, glow: 0.8 }],
     ];
   },
   smile: () => [[rand(1.4, 2.6), { smile: 0.95, roll: side() * 0.045, brow: 0.2, gazeY: 0 }]],
@@ -102,7 +102,7 @@ const ACTS = {
     const s = side();
     return [
       [0.7, { chest: 1.5, y: -0.012, brow: 0.2, rise: 0.5, type: 0 }],
-      [rand(1.6, 2.6), { x: s * 0.05, type: 0, body: s * 1.8, roll: s * 0.08, chest: -0.6, gazeX: s * -0.2 }],
+      [rand(1.6, 2.6), { x: s * 0.05, type: 0, roll: s * 0.08, chest: -0.6, gazeX: s * -0.2 }],
     ];
   },
   nod: () => [
@@ -113,12 +113,12 @@ const ACTS = {
   ],
   tilt() {
     const s = side();
-    return [[rand(1, 2), { roll: s * 0.12, yaw: s * 0.1, x: s * 0.03, brow: 0.45, close: 0.4, rise: 0.4 }]];
+    return [[rand(1, 2), { roll: s * 0.12, yaw: s * 0.1, x: s * 0.03, brow: 0.45, rise: 0.4 }]];
   },
   point: () => [
-    [0.35, { brow: 0.95, pitch: -0.04, close: 0.3, rise: 1.2 }],
-    [0.3, { pitch: 0.09, brow: 0.3, close: 0.6, rise: 0.2 }],
-    [0.4, { pitch: 0, brow: 0.6, close: 0.5, rise: 1 }],
+    [0.35, { brow: 0.95, pitch: -0.04, rise: 1.2 }],
+    [0.3, { pitch: 0.09, brow: 0.3, rise: 0.2 }],
+    [0.4, { pitch: 0, brow: 0.6, rise: 1 }],
   ],
   lookOff() {
     const s = side();
@@ -127,7 +127,7 @@ const ACTS = {
   /** Leans in to the screen and hunts through it. */
   hunt() {
     const steps = [];
-    for (let i = Math.round(rand(5, 8)); i > 0; i--) steps.push([rand(0.18, 0.42), { gazeX: rand(-0.85, 0.85), gazeY: rand(-0.1, 0.6), yaw: rand(-0.14, 0.14), close: 1.5, pitch: 0.08, scroll: 1, glow: rand(0.4, 1) }]);
+    for (let i = Math.round(rand(5, 8)); i > 0; i--) steps.push([rand(0.18, 0.42), { gazeX: rand(-0.85, 0.85), gazeY: rand(-0.1, 0.6), yaw: rand(-0.14, 0.14), pitch: 0.08, scroll: 1, glow: rand(0.4, 1) }]);
     return steps;
   },
   sigh: () => [
@@ -158,7 +158,7 @@ const ACTS = {
 const SCENES = {
   quiet: { is: { gazeY: 0.3, pitch: 0.05, type: 0.6 }, blinks: 4.2, gap: [0.1, 0.4], acts: { keys: 7, read: 3.5, glance: 2.5, think: 2.5, peer: 1.8, sitBack: 1.2, settle: 1, laugh: 1, stretch: 1 } },
   call: { is: { gazeY: -0.05, smile: 0.22 }, blinks: 3.4, gap: [0.1, 0.6], acts: { nod: 3.5, tilt: 3, point: 4, smile: 2, lookOff: 2.5, settle: 1 } },
-  pressure: { is: { strain: 0.95, smile: 0, pitch: 0.07, gazeY: 0.3, close: 0.45, type: 0.8 }, blinks: 2.2, gap: [0.1, 0.4], acts: { hunt: 3.5, keys: 6, peer: 2.5, glance: 2, sigh: 1.2, shake: 1.5, stretch: 0.5 } },
+  pressure: { is: { strain: 0.95, smile: 0, pitch: 0.07, gazeY: 0.3, type: 0.8 }, blinks: 2.2, gap: [0.1, 0.4], acts: { hunt: 3.5, keys: 6, peer: 2.5, glance: 2, sigh: 1.2, shake: 1.5, stretch: 0.5 } },
   late: { is: { lids: 0.4, strain: 0.18, smile: 0, pitch: 0.09, y: 0.008, dim: 0.75 }, blinks: 1.7, gap: [0.3, 1], acts: { nodOff: 4, yawn: 3, keys: 2, read: 1.5, stretch: 1.5, sigh: 1 } },
   away: { is: { gone: 1, x: 0.2, y: -0.05, yaw: 0.35, gazeX: 0.8 }, blinks: 4, gap: [9, 9], acts: {} },
 };
