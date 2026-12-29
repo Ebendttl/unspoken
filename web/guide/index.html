@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unspoken: test guide</title>
+    <meta name="description" content="Try Unspoken step by step: what to do, and what you should see if it works." />
+    <meta property="og:title" content="Unspoken: test guide" />
+    <meta property="og:description" content="Try Unspoken step by step: what to do, and what you should see if it works." />
+    <meta property="og:image" content="https://unspoken-mcp.vercel.app/social.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1e1915" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
+      <nav aria-label="Main">
+        <a href="/guide/" aria-current="page">Test guide</a>
+        <a href="/demo/">Film</a>
+        <a href="https://github.com/Ebendttl/unspoken">GitHub</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <h1>Test guide</h1>
+      <p class="lede">14 short steps, about 18 minutes. The first nine need only this browser. Each step says what to do and what you should see. Your ticks are saved on this device.</p>
+      <p class="count" id="count" aria-live="polite"></p>
+      <noscript>This guide needs JavaScript to show its steps.</noscript>
+      <div id="parts"></div>
+      <section class="part">
+        <h2>Not bugs</h2>
+        <ul class="plain">
+          <li>In the browser version the clock runs 12 times faster than yours, and 60 times faster late at night. Times inside the assistant's copy follow that clock.</li>
+          <li>Returning to “Working quietly” takes about ten seconds, because blinks are counted over two minutes.</li>
+          <li>On a real webcam the pulse often drops out. Unspoken then says it can't read your strain.</li>
+          <li>Talking to yourself for long enough looks like a call.</li>
+        </ul>
+      </section>
+      <section class="part">
+        <h2>Send your results</h2>
+        <label for="note">Anything that surprised you?</label>
+        <textarea id="note" rows="4"></textarea>
+        <p class="actions"><button class="button" id="copy" type="button">Copy my results</button> <button class="button quiet" id="clear" type="button">Clear my ticks</button></p>
+        <p>Paste them into <a href="https://github.com/Ebendttl/unspoken/issues/new">a new GitHub issue</a>.</p>
+      </section>
+    </main>
+    <script src="/guide.js"></script>
+  </body>
+</html>
