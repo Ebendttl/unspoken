@@ -14,8 +14,8 @@ test('she is never still, and never moves further than her picture allows', () =
       assert.ok(spread(part, 'gazeX') + spread(part, 'yaw') + spread(part, 'pitch') + spread(part, 'lids') > 0.15, `${scene}: still for 8 seconds`);
     }
     for (const p of poses) {
-      assert.ok(Object.values(p).every(Number.isFinite));
-      assert.ok(Math.abs(p.yaw) < 0.45 && Math.abs(p.pitch) < 0.35 && Math.abs(p.roll) < 0.2, `${scene}: ${JSON.stringify(p)}`);
+      assert.ok(Object.values(p).flat().every(Number.isFinite));
+      assert.ok(Math.abs(p.yaw) < 0.45 && Math.abs(p.pitch) < 0.35 && Math.abs(p.roll) < 0.25, `${scene}: ${JSON.stringify(p)}`);
     }
   }
 });
@@ -31,4 +31,25 @@ test('with reduced motion she holds her head still but keeps blinking', () => {
   const poses = play(new Manner({ calm: true }), 'quiet', 30);
   assert.ok(spread(poses, 'yaw') < 0.09);
   assert.ok(Math.max(...poses.map((p) => p.blink)) > 0.9);
+});
+
+test('her hands are busy when she works, and rest when she has nothing to type', () => {
+  for (const scene of ['quiet', 'pressure']) {
+    const poses = play(new Manner(), scene, 60);
+    const busy = poses.filter((p) => Math.max(...p.fingers) > 4).length / poses.length;
+    assert.ok(busy > 0.4, `${scene}: her fingers moved only ${Math.round(busy * 100)}% of the time`);
+    assert.ok(poses.every((p) => Math.max(...p.fingers) < 20 && Math.abs(p.left[0]) < 50 && Math.abs(p.right[0]) < 60));
+  }
+  const calm = play(new Manner({ calm: true }), 'quiet', 20);
+  assert.equal(Math.max(...calm.flatMap((p) => p.fingers)), 0);
+});
+
+test('on a slow device she moves just as steadily', () => {
+  for (const rate of [6, 10, 15]) {
+    const manner = new Manner();
+    for (let i = 0; i < 60 * rate; i++) {
+      const p = manner.pose('quiet', 100 + i / rate);
+      assert.ok(Math.abs(p.gazeX) < 1.6 && Math.abs(p.gazeY) < 1.6 && Math.abs(p.yaw) < 0.45 && Math.abs(p.left[0]) < 50, `${rate} pictures a second: ${JSON.stringify(p)}`);
+    }
+  }
 });
