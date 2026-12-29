@@ -39,7 +39,7 @@ body {
   display: grid;
   align-content: center;
   padding: 0 130px;
-  background: radial-gradient(circle at 78% 38%, rgba(233, 168, 107, 0.26), rgba(169, 194, 160, 0.06) 34%, transparent 58%), #1e1915;
+  background: radial-gradient(circle at 50% 42%, rgba(233, 168, 107, 0.26), rgba(169, 194, 160, 0.06) 34%, transparent 58%), #1e1915;
 }
 
 #card svg {

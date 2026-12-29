@@ -64,10 +64,10 @@ export class Aura {
     this.pingAt = performance.now();
   }
 
-  /** Where the aura's centre is, in page coordinates (for the live link). */
+  /** Where the aura's centre is, in page coordinates (for the live link): midway across, a little above the words. */
   centre() {
     const rect = this.canvas.getBoundingClientRect();
-    return { x: rect.left + rect.width * 0.62, y: rect.top + rect.height * 0.4 };
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.4 };
   }
 
   resize() {
@@ -156,19 +156,23 @@ export class Aura {
     const lift = sincePing < 900 ? 1 + 0.45 * Math.sin((sincePing / 900) * Math.PI) : 1;
     const dim = (now < this.blinkUntil ? 0.55 : 1) * lift;
     const t = still ? 0 : now / 1000;
-    const cx = w * (0.62 + 0.03 * Math.sin(t * 0.13));
-    const cy = h * (0.4 + 0.03 * Math.cos(t * 0.11));
+    const cx = w / 2;
+    const cy = h * 0.4;
     const base = Math.min(w, h) * 0.42 * c.size * (1 + 0.07 * pulse);
 
     ctx.globalCompositeOperation = 'lighter';
 
-    // Wide halo, the body, a drifting second glow that keeps the shape alive,
-    // and a small hot centre so it reads as light rather than colour.
+    // Wide halo, the body, two softer glows circling opposite each other, which keep the shape
+    // alive and balanced, and a small hot centre so it reads as light rather than colour.
     const hot = mix(core, [255, 236, 214], 0.55);
+    const soft = mix(core, COLORS.sage, 0.35);
+    const dx = base * 0.3 * Math.cos(t * 0.21);
+    const dy = base * 0.24 * Math.sin(t * 0.17);
     const layers = [
       { x: cx, y: cy, r: base * 1.6, color: halo, a: 0.2 },
       { x: cx, y: cy, r: base, color: core, a: 0.62 },
-      { x: cx - base * 0.3 * Math.cos(t * 0.21), y: cy + base * 0.24 * Math.sin(t * 0.17), r: base * 0.66, color: mix(core, COLORS.sage, 0.35), a: 0.34 },
+      { x: cx - dx, y: cy + dy, r: base * 0.66, color: soft, a: 0.17 },
+      { x: cx + dx, y: cy - dy, r: base * 0.66, color: soft, a: 0.17 },
       { x: cx, y: cy, r: base * 0.34, color: hot, a: 0.5 },
     ];
     for (const layer of layers) {
