@@ -340,6 +340,15 @@ pre {
   .own {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Equal buttons in full rows, so both sides line up with everything above and below. */
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .choices span {
+    padding-inline: 8px;
+    text-align: center;
+  }
   /* Edge to edge, and as tall as its contents (site.js), so there's one page to scroll and not two. */
   .window {
     width: calc(100% + 2 * var(--edge));
@@ -370,8 +379,11 @@ pre {
     padding: 18px;
     font-size: 13px;
   }
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .choices span {
-    padding: 10px 16px;
+    padding-block: 10px;
   }
   .top nav a {
     padding-block: 10px;
@@ -385,6 +397,13 @@ pre {
   .theme label {
     width: 38px;
     height: 38px;
+  }
+}
+
+@media (max-width: 359px) {
+  .choices span {
+    padding-inline: 4px;
+    font-size: 15px;
   }
 }
 

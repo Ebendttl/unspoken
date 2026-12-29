@@ -8,15 +8,27 @@
   display: none;
 }
 
+/* A browser has no window buttons to leave room for. The desktop app does on a Mac, and iPhones say they are one. */
+body[data-platform] .bar {
+  padding: 0 24px 0 32px;
+}
+
 @media (max-width: 860px) {
+  /* The page's own margin (--edge in site.css), so the window lines up with it. */
+  :root {
+    --edge: max(20px, 4vw);
+  }
   /* As tall as its contents: the page around it does the scrolling. */
   html,
   body {
     height: auto;
   }
-  .bar {
-    gap: 12px;
-    padding: 0 20px;
+  /* The name and the button at the edges, and the status exactly between them. */
+  body[data-platform] .bar {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    gap: 8px;
+    padding: 0 var(--edge);
   }
   .wordmark .mark,
   .wordmark span,
@@ -24,11 +36,15 @@
     display: none;
   }
   .bar-actions {
-    min-width: 0;
-    gap: 14px;
+    display: contents;
+  }
+  #btn-toggle {
+    justify-self: end;
   }
   .status {
     min-width: 0;
+    /* A long status goes onto a second line before it would push itself off centre. */
+    max-width: max(110px, 100vw - 250px);
     font-size: 13px;
     line-height: 1.25;
   }
@@ -44,11 +60,11 @@
     grid-template-rows: 460px auto;
   }
   .now {
-    padding: 0 20px 26px;
+    padding: 0 var(--edge) 26px;
   }
   .side {
     gap: 26px;
-    padding: 20px;
+    padding: 20px var(--edge);
     border-left: 0;
     border-top: 1px solid var(--line);
     overflow: visible;
@@ -72,5 +88,12 @@
   }
   .toggles label {
     min-height: 40px;
+  }
+}
+
+@media (max-width: 359px) {
+  .bar .button {
+    padding-inline: 14px;
+    font-size: 14px;
   }
 }
