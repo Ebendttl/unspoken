@@ -6,6 +6,9 @@ const { findClaudeHomes, connect, disconnect, isConnected } = require('./connect
 const { NativeSignals } = require('./native-signals');
 const { startServer } = require('./server');
 
+// The app outlives the terminal it was started from. Printing to a closed one must not stop it.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});
+
 const isMac = process.platform === 'darwin';
 // The same grounds as src/renderer/theme.css.
 const THEMES = {
