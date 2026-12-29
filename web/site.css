@@ -1,0 +1,541 @@
+@import '@fontsource/spectral/300.css';
+@import '@fontsource/spectral/300-italic.css';
+@import '@fontsource/spectral/400.css';
+@import '@fontsource-variable/schibsted-grotesk';
+
+:root {
+  /* The app's own palette: lamplight at night. */
+  --ground: #1e1915;
+  --raised: #261f1a;
+  --line: #3a3129;
+  --ink: #f0e7d9;
+  --soft: #b3a797;
+  --lamp: #e9a86b;
+  --sage: #a9c2a0;
+  --ember: #e2714e;
+  --serif: 'Spectral', Georgia, serif;
+  --sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --edge: clamp(20px, 4vw, 56px);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+main,
+.top,
+footer {
+  max-width: 1292px;
+  margin: 0 auto;
+  padding-inline: var(--edge);
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--lamp);
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  color: var(--lamp);
+}
+
+:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 2;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 300;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(44px, 7.4vw, 96px);
+  line-height: 1;
+  letter-spacing: -0.028em;
+}
+
+h2 {
+  font-size: clamp(27px, 3vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.note {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+pre {
+  margin: 0;
+  overflow: auto;
+  font: 400 14px/1.6 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+.button,
+#ask {
+  display: inline-block;
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 22px;
+  background: var(--lamp);
+  color: #2a1c10;
+  font: 600 16px/1.3 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover,
+#ask:hover {
+  background: #f1b985;
+  color: #2a1c10;
+}
+
+.button.quiet {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+
+/* Top ----------------------------------------------------------------- */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 28px;
+  padding-block: 22px;
+}
+
+.brand {
+  font: 400 25px/1 var(--serif);
+  text-decoration: none;
+}
+
+.brand img {
+  margin-right: 11px;
+  vertical-align: -3px;
+}
+
+.top nav {
+  display: flex;
+  gap: 26px;
+}
+
+.top nav a {
+  padding-block: 6px;
+  text-decoration-color: transparent;
+}
+
+.top nav a:hover,
+.top nav a[aria-current] {
+  text-decoration-color: var(--lamp);
+}
+
+/* Home ---------------------------------------------------------------- */
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 24px 56px;
+  padding-block: clamp(28px, 5vw, 64px) clamp(32px, 4vw, 52px);
+}
+
+.intro p {
+  margin: 0 0 6px;
+  max-width: 34em;
+  font-size: 19px;
+}
+
+.scenes p {
+  margin: 0 0 14px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: block;
+  padding: 9px 18px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.choices label:hover span {
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+
+.choices input:checked + span {
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: none;
+}
+
+.choices input:focus-visible + span {
+  outline: 2px solid var(--lamp);
+  outline-offset: 3px;
+}
+
+.window {
+  display: block;
+  width: 100%;
+  height: min(760px, 82vh);
+  min-height: 640px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ground);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px 72px;
+  padding-block: clamp(44px, 6vw, 76px);
+}
+
+.asked {
+  margin: 14px 0 20px;
+  color: var(--soft);
+}
+
+.reply blockquote {
+  margin: 0;
+  min-height: 6.4em;
+  font: 300 clamp(22px, 2.3vw, 29px) / 1.4 var(--serif);
+}
+
+.given-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.given pre {
+  min-height: 560px;
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: var(--raised);
+  white-space: pre-wrap;
+}
+
+.rules,
+.own {
+  padding-block: clamp(40px, 5vw, 68px);
+  border-top: 1px solid var(--line);
+}
+
+.rules > p {
+  max-width: 40em;
+}
+
+.rules dl {
+  margin: 30px 0;
+}
+
+.rules dl div {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 4px 32px;
+  padding-block: 13px;
+}
+
+.rules dt {
+  font: 400 24px/1.3 var(--serif);
+}
+
+.rules dd {
+  margin: 0;
+  max-width: 40em;
+  padding-top: 4px;
+}
+
+.own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 32px 72px;
+}
+
+.own pre {
+  padding: 24px 26px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+footer {
+  padding-bottom: 56px;
+  color: var(--soft);
+  font-size: 15px;
+}
+
+footer p {
+  margin: 0;
+  padding-top: 34px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .intro,
+  .sides,
+  .own {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .window {
+    height: 1130px;
+  }
+  .rules dl div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .given pre {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Guide and film ------------------------------------------------------ */
+
+.guide h1,
+.film h1 {
+  padding-top: clamp(20px, 4vw, 48px);
+}
+
+.lede {
+  max-width: 38em;
+  font-size: 19px;
+}
+
+.count {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding-block: 12px;
+  background: var(--ground);
+  color: var(--lamp);
+}
+
+.part {
+  max-width: 980px;
+  padding-top: 44px;
+}
+
+.part .about {
+  color: var(--soft);
+}
+
+.part ol,
+.part .plain {
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part .plain {
+  padding-left: 1.1em;
+  list-style: disc;
+  max-width: 42em;
+}
+
+.part .plain li {
+  margin-bottom: 8px;
+}
+
+.step {
+  padding-block: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.step h3 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.step .n {
+  display: inline-block;
+  min-width: 1.7em;
+  color: var(--lamp);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 48px;
+  margin: 16px 0;
+}
+
+.pair h4 {
+  margin: 0 0 4px;
+  color: var(--soft);
+  font: 600 15px/1.5 var(--sans);
+}
+
+.pair pre {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  float: left;
+  padding: 0;
+  color: var(--soft);
+}
+
+fieldset label {
+  cursor: pointer;
+}
+
+input[type='radio'] {
+  accent-color: var(--lamp);
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid var(--soft);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 22px;
+}
+
+.guide,
+.film {
+  padding-bottom: 80px;
+}
+
+.film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 32px 0 14px;
+  border-radius: 12px;
+  background: #000;
+}
+
+.film h2 {
+  margin-top: 44px;
+}
+
+.chapters {
+  margin: 18px 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters button {
+  display: grid;
+  grid-template-columns: 56px 190px minmax(0, 1fr);
+  gap: 0 20px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chapters button:hover strong {
+  color: var(--lamp);
+}
+
+.chapters strong {
+  font: 400 21px/1.3 var(--serif);
+}
+
+.chapters .at {
+  color: var(--lamp);
+}
+
+.chapters .about {
+  color: var(--soft);
+}
+
+@media (max-width: 720px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chapters button {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .chapters .about {
+    grid-column: 2;
+  }
+}

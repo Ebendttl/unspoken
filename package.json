@@ -8,6 +8,7 @@
   "scripts": {
     "build": "esbuild src/renderer/app.js src/renderer/mini.js --bundle --platform=browser --format=iife --sourcemap --outdir=dist && esbuild src/renderer/style.css --bundle --loader:.woff2=file --loader:.woff=file --outfile=dist/style.css",
     "start": "npm run build && node scripts/start.js",
+    "web": "node scripts/build-web.mjs",
     "windows": "bash scripts/run-windows.sh",
     "test": "node --test test/*.test.js"
   },
