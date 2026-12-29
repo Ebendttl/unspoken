@@ -155,6 +155,12 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 - **Demo controls are labelled.** States can be forced for demos; assistants are told when a state
   was forced.
 
+## Building the Windows installer
+
+`npm run installer`, from WSL with Node.js on Windows, puts `Unspoken-Setup-<version>.exe` in `release/`. It
+never contains a Presage key: each person adds their own the first time the app opens. It isn't signed, so
+Windows warns before running it.
+
 ## How it's built
 
 - `main.js`: Electron main process. Runs SmartSpectra through `bindSmartSpectraIpc` and starts the

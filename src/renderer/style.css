@@ -812,6 +812,33 @@ body[data-onboarding] .bar {
   font-weight: 600;
 }
 
+/* A short window, such as a laptop at 150% scaling: fit the consent letter without scrolling. */
+@media (max-height: 740px) {
+  .onboarding {
+    padding: 64px 64px 24px;
+  }
+
+  .step {
+    max-width: 660px;
+  }
+
+  .step h2 {
+    margin-bottom: 12px;
+    font-size: 38px;
+  }
+
+  .lede {
+    margin-bottom: 16px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+
+  .promises {
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+}
+
 .step-actions {
   display: flex;
   align-items: center;

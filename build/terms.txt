@@ -1,0 +1,30 @@
+UNSPOKEN: TERMS AND PRIVACY
+
+By installing Unspoken you agree to these terms. They are between you and Ebenezer Akinseinde, who makes Unspoken. Presage Technologies is not a party to them.
+
+WHAT UNSPOKEN DOES
+With your permission, Unspoken uses your webcam to estimate your pulse, how often you blink and whether you are talking. It turns these into plain words, such as "on a call", and shares only those words with the AI assistants you connect.
+
+WHAT LEAVES YOUR COMPUTER
+- Camera pictures and video are processed on your computer. They are not sent or saved.
+- Unspoken uses Presage's SmartSpectra SDK. While it runs, the SDK automatically sends Presage readings such as your heart rate, breathing rate and heart-rate variability, with session, device and network details. Presage stores them in the United States and uses its AI provider, Anthropic, to generate insights from the readings. This cannot be turned off. Presage's policy: https://presagetech.com/legal/privacy-policy
+- The assistants you connect receive the words, never the numbers.
+- The maker of Unspoken runs no server. If you use your own Presage key, your readings belong to your own Presage account.
+
+WHAT STAYS ON YOUR COMPUTER
+Your settings, your Presage key (encrypted for your computer account), the list of assistants you connected, and any tuning recording you choose to make.
+
+WHO CAN USE IT
+You must be 18 or older. Do not point it at anyone who is under 18 or who has not agreed.
+
+NOT A MEDICAL DEVICE
+The readings are rough. Do not use Unspoken to diagnose, treat or monitor any condition, in an emergency, or to make decisions about anyone's health, work or safety.
+
+THE SOFTWARE
+Unspoken's own code is open source under the MIT licence. The SmartSpectra SDK inside it belongs to Presage. You may not reverse engineer it or use it apart from Unspoken, and your Presage key is subject to Presage's terms: https://presagetech.com/legal/terms-of-service
+
+NO WARRANTY
+Unspoken is provided "as is", without warranties of any kind. As far as the law allows, neither its maker nor Presage is liable for any loss that comes from using it.
+
+QUESTIONS
+Ask the maker of Unspoken, not Presage: https://github.com/Ebendttl/unspoken/issues

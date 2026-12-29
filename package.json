@@ -13,7 +13,8 @@
     "person": "node scripts/person.mjs",
     "film": "node scripts/film.mjs",
     "windows": "bash scripts/run-windows.sh",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "installer": "bash scripts/build-installer.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -26,5 +27,48 @@
     "@mediapipe/tasks-vision": "^1.5.0",
     "electron": "^45.7.0",
     "esbuild": "^0.28.2"
+  },
+  "author": "Ebenezer Akinseinde",
+  "build": {
+    "appId": "io.github.ebendttl.unspoken",
+    "productName": "Unspoken",
+    "copyright": "Copyright © 2026 Ebenezer Akinseinde",
+    "asar": false,
+    "npmRebuild": false,
+    "publish": null,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "*.js",
+      "src/**",
+      "dist/**",
+      "assets/*",
+      "LICENSE",
+      "package.json",
+      "!**/.env*",
+      "!dist/*.map",
+      "!node_modules/@smartspectra/node-sdk-{darwin,linux}-*{,/**}"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "license": "build/terms.txt",
+      "artifactName": "Unspoken-Setup-${version}.${ext}"
+    }
   }
 }
