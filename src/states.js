@@ -31,6 +31,8 @@ const BLINK_WINDOW_MS = 2 * MINUTE;
 // surge reads as strain, and a surge that lasts reads as tiredness.
 const BLINK_SURGE_MIN = 20;
 export const TIRED_AFTER_MS = 10 * MINUTE;
+const BLINK_USUAL_MIN = 2; // nobody blinks less than this, so a lower count means blinks aren't being seen
+const LATE_READINGS = 10; // how many it takes to call a usual, for a signal that turns up after learning
 const BASELINE_DRIFT = 0.02; // how fast the baseline follows a settled person
 
 const median = (values) => {
@@ -42,18 +44,21 @@ const median = (values) => {
 const within = (samples, now, windowMs) => samples.filter((s) => now - s.t <= windowMs);
 
 export class StateEngine {
-  constructor(now = Date.now()) {
+  /** `baselineMs` is how much clear camera time to learn from. The browser version uses less. */
+  constructor(now = Date.now(), { baselineMs = BASELINE_MS } = {}) {
+    this.baselineMs = baselineMs;
     this.startedAt = now;
     this.pulses = [];
     this.stress = [];
     this.blinks = [];
     this.talking = [];
     this.surgeSince = null; // when the current blink surge started
-    this.goodSeconds = []; // one entry per second the camera delivered at least MIN_FPS
+    this.goodSeconds = []; // one entry per second with a face in view and at least MIN_FPS
     this.goodMs = 0; // clear camera time so far, which is what the baseline is learned from
     this.lastGoodAt = null;
     this.fps = null;
     this.facePresent = true;
+    this.reading = true;
     this.lastFaceAt = now;
     this.baseline = { pulse: null, stress: null, blinkRate: null };
     this.override = {};
@@ -79,16 +84,23 @@ export class StateEngine {
   /** Frames the SDK processed in the last second. Expected about once a second. */
   frames(fps, t = Date.now()) {
     this.fps = fps;
-    if (fps < MIN_FPS) return;
+    if (fps < MIN_FPS || !this.reading) return;
+    this.lastGoodAt = t;
+    // An empty chair has no pulse and never blinks, so there's nothing to learn from one.
+    if (!this.facePresent) return;
     this.goodSeconds.push({ t });
     this.goodMs += SECOND;
-    this.lastGoodAt = t;
   }
 
   /** SmartSpectra reports face presence when it changes, so this is a status, not a heartbeat. */
   face(present, t = Date.now()) {
     if (present || this.facePresent) this.lastFaceAt = t;
     this.facePresent = present;
+  }
+
+  /** False while pictures arrive but nothing is being read from them, such as after Presage stops. */
+  setReading(reading) {
+    this.reading = reading;
   }
 
   /** Demo controls: force a state, e.g. { onCall: true }. Reported as an override. */
@@ -110,7 +122,7 @@ export class StateEngine {
     this.prune(now);
     const overridden = Object.keys(this.override).length > 0;
     const lost = !overridden && (this.lastGoodAt == null || now - this.lastGoodAt > SIGNAL_STALE_MS);
-    const learning = this.goodMs < BASELINE_MS;
+    const learning = this.goodMs < this.baselineMs;
 
     // One or two readings can jump by 40 bpm on a webcam; trust the pulse only with three or more.
     const recentPulses = within(this.pulses, now, PULSE_WINDOW_MS).map((s) => s.value);
@@ -124,6 +136,11 @@ export class StateEngine {
       this.baseline.pulse = median(this.pulses.map((s) => s.value));
       this.baseline.stress = median(this.stress.map((s) => s.value));
       if (blinkRate != null) this.baseline.blinkRate = blinkRate;
+    } else if (!lost) {
+      // In poor light a signal can turn up late. Its usual is then learned from its own first readings.
+      if (this.baseline.pulse == null && this.pulses.length >= LATE_READINGS) this.baseline.pulse = median(this.pulses.map((s) => s.value));
+      if (this.baseline.stress == null && this.stress.length >= LATE_READINGS) this.baseline.stress = median(this.stress.map((s) => s.value));
+      if (!(this.baseline.blinkRate >= BLINK_USUAL_MIN) && blinkRate != null) this.baseline.blinkRate = blinkRate;
     }
 
     const local = {
@@ -132,12 +149,13 @@ export class StateEngine {
       blinkRate,
       baselineBlinkRate: this.baseline.blinkRate,
       fps: this.fps,
+      reading: this.reading,
     };
     const result = (state) => ({
       state,
       overridden,
       surgeSince: this.surgeSince,
-      learningProgress: Math.min(1, this.goodMs / BASELINE_MS),
+      learningProgress: Math.min(1, this.goodMs / this.baselineMs),
       lastReadingAt: this.lastGoodAt,
       // Local-only readout for the app's own screen. Never shared with assistants.
       local,
@@ -153,7 +171,7 @@ export class StateEngine {
     const onCall = !away && talk.length >= 5 && talk.filter((s) => s.value).length / talk.length >= TALK_SHARE;
 
     // A blink surge: at least twice the usual rate (or 10 more a minute) and over 20 a minute.
-    const blinkKnown = blinkRate != null && this.baseline.blinkRate != null;
+    const blinkKnown = blinkRate != null && this.baseline.blinkRate >= BLINK_USUAL_MIN;
     const surge =
       blinkKnown && blinkRate >= BLINK_SURGE_MIN && blinkRate >= Math.max(this.baseline.blinkRate * 2, this.baseline.blinkRate + 10);
     if (!surge) this.surgeSince = null;
@@ -178,7 +196,7 @@ export class StateEngine {
     }
 
     // Let the baseline follow a settled person, so a long session doesn't drift into "strained".
-    if (!learning && !away && strain === 'low' && pulseNow != null) {
+    if (!learning && !away && strain === 'low' && pulseNow != null && this.baseline.pulse != null) {
       this.baseline.pulse += (pulseNow - this.baseline.pulse) * BASELINE_DRIFT;
     }
 

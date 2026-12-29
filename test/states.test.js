@@ -172,17 +172,18 @@ test('the baseline only learns from clear camera time', () => {
   assert.equal(snap.learningProgress, 0);
 });
 
-test('no pulse reading leaves strain unknown and the user not focused', () => {
+test('seeing neither pulse nor blinks leaves strain and rest unknown, and the user not focused', () => {
   const engine = new StateEngine(T0);
   let t = T0;
   for (const end = t + BASELINE_MS + 30_000; t < end; t += 1000) {
     engine.frames(30, t);
     engine.face(true, t);
-    if (t % 5000 === 0) engine.blink(t);
+    engine.snapshot(t);
   }
   const { state } = engine.snapshot(t);
   assert.equal(state.signal, 'good');
   assert.equal(state.strain, null);
+  assert.equal(state.fatigue, null);
   assert.equal(state.focused, false);
   assert.match(describe(state), /can't read their strain/);
 });
@@ -199,6 +200,48 @@ test('blinks are counted per minute of clear camera time', () => {
   }
   const { local } = engine.snapshot(t);
   assert.ok(local.blinkRate > 10 && local.blinkRate < 14, `blink rate ${local.blinkRate}`);
+});
+
+test('an empty chair teaches it nothing', () => {
+  const engine = new StateEngine(T0);
+  let t = T0;
+  engine.face(false, t);
+  for (const end = t + BASELINE_MS + 5000; t < end; t += 1000) engine.frames(30, t);
+  let shot = engine.snapshot(t);
+  assert.equal(shot.state.signal, 'good');
+  assert.equal(shot.state.away, true);
+  assert.equal(shot.state.learning, true);
+  assert.equal(shot.local.baselineBlinkRate, null);
+  engine.face(true, t);
+  t = settled(engine, t, BASELINE_MS + 5000);
+  shot = engine.snapshot(t);
+  assert.equal(shot.state.learning, false);
+  assert.ok(shot.local.baselineBlinkRate > 0);
+});
+
+test('a pulse that turns up after learning is not mistaken for strain', () => {
+  const engine = new StateEngine(T0);
+  let t = T0;
+  const second = (pulse) => {
+    engine.frames(30, t);
+    engine.face(true, t);
+    engine.talk(false, t);
+    if (t % 5000 === 0) engine.blink(t);
+    if (pulse) engine.pulse(pulse, t);
+    t += 1000;
+    return engine.snapshot(t);
+  };
+  for (let i = 0; i < 120; i++) second();
+  for (let i = 0; i < 60; i++) assert.equal(second(72).state.strain, 'low');
+  assert.equal(Math.round(engine.snapshot(t).local.baselinePulse), 72);
+});
+
+test('pictures with nothing read from them are not a reading', () => {
+  const engine = new StateEngine(T0);
+  let t = settled(engine, T0, BASELINE_MS + 5000);
+  engine.setReading(false);
+  for (const end = t + 10_000; t < end; t += 1000) engine.frames(30, t);
+  assert.equal(engine.snapshot(t).state.signal, 'lost');
 });
 
 test('what assistants read never names a body signal', () => {
