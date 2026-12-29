@@ -6,6 +6,13 @@ const { findClaudeHomes, connect, disconnect, isConnected } = require('./connect
 const { NativeSignals } = require('./native-signals');
 const { startServer } = require('./server');
 
+const isMac = process.platform === 'darwin';
+// The same grounds as src/renderer/theme.css.
+const THEMES = {
+  night: { ground: '#1e1915', symbols: '#b3a797' },
+  day: { ground: '#edf1f2', symbols: '#4a5b62' },
+};
+
 // Minimal .env loader so the API key never has to live in source code.
 function loadEnv() {
   const file = path.join(__dirname, '.env');
@@ -170,6 +177,12 @@ app.whenReady().then(async () => {
     onboarded: fs.existsSync(onboarded),
     pauseShortcut: PAUSE_SHORTCUT.replace('CommandOrControl', process.platform === 'darwin' ? 'Cmd' : 'Ctrl'),
   }));
+  // The system's window buttons sit on the app's own bar, so they change colour with it.
+  ipcMain.on('unspoken:theme', (_event, theme) => {
+    const { ground, symbols } = THEMES[theme] || THEMES.night;
+    win?.setBackgroundColor(ground);
+    if (!isMac) win?.setTitleBarOverlay?.({ color: ground, symbolColor: symbols, height: 56 });
+  });
   ipcMain.handle('unspoken:onboarded', () => fs.writeFileSync(onboarded, new Date().toISOString()));
 
   ipcMain.on('unspoken:state', (_event, next) => {
@@ -250,7 +263,7 @@ app.whenReady().then(async () => {
   });
 
   const signals = new NativeSignals();
-  for (const name of ['pulse', 'hrv', 'blink', 'talking', 'face', 'hint', 'camera', 'fps', 'error']) {
+  for (const name of ['pulse', 'hrv', 'blink', 'talking', 'face', 'hint', 'reading', 'camera', 'fps', 'error']) {
     signals.on(name, (payload) => {
       send('unspoken:signal', name, payload);
       if (name !== 'camera' && name !== 'fps') record(name, payload ?? true);
@@ -283,19 +296,18 @@ app.whenReady().then(async () => {
     console.error(`Unspoken couldn't start its MCP server on ${HOST}:${PORT}: ${err.message}`);
   }
 
-  const isMac = process.platform === 'darwin';
   win = new BrowserWindow({
     width: 1180,
     height: 780,
     minWidth: 940,
     minHeight: 620,
-    backgroundColor: '#1e1915',
+    backgroundColor: THEMES.night.ground,
     title: 'Unspoken',
     icon: asset('icon.png'),
     autoHideMenuBar: true,
     // The window draws its own title bar in the app's colours.
     titleBarStyle: 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 18, y: 20 } } : { titleBarOverlay: { color: '#1e1915', symbolColor: '#a69a8b', height: 56 } }),
+    ...(isMac ? { trafficLightPosition: { x: 18, y: 20 } } : { titleBarOverlay: { color: THEMES.night.ground, symbolColor: THEMES.night.symbols, height: 56 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

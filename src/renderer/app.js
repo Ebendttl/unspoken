@@ -26,17 +26,19 @@ signals.on('blink', () => {
 });
 signals.on('talking', (detected) => engine?.talk(detected));
 signals.on('face', (present) => engine?.face(present));
+signals.on('reading', (reading) => engine?.setReading(reading));
 signals.on('hint', (hint) => {
   $('hint').textContent = hint;
 });
 
 let cameraMode = '';
-signals.on('camera', ({ width, height, label }) => {
+signals.on('camera', ({ width, height, label, reads = 'pulse and blink rate' }) => {
   cameraMode = label || `${width}×${height}`;
+  $('learning-text').textContent = `Learning your usual ${reads}. Work as you normally would.`;
 });
 signals.on('fps', (fps) => {
   engine?.frames(fps);
-  $('cam-info').textContent = `${cameraMode} at ${fps} frames a second. Video stays on this computer.`;
+  $('cam-info').textContent = `${cameraMode} at ${fps} frames a second. Video stays on this device.`;
 });
 signals.on('error', ({ message, retryable }) => {
   if (!retryable) {
@@ -51,7 +53,7 @@ signals.on('error', ({ message, retryable }) => {
 async function startSensing() {
   clearTimeout(resumeTimer);
   pausedUntil = null;
-  engine = new StateEngine();
+  engine = new StateEngine(Date.now(), { baselineMs: window.unspoken.baselineMs });
   engine.setOverride(readOverrides());
   $('cam-off').hidden = true;
   setStatus(true);
@@ -66,7 +68,7 @@ async function startSensing() {
 async function stopSensing() {
   await signals.stop();
   $('cam-off').hidden = false;
-  $('cam-info').textContent = 'Video stays on this computer.';
+  $('cam-info').textContent = 'Video stays on this device.';
   // Keep the engine only if demo overrides are driving the state.
   if (!hasOverrides()) engine = null;
   setStatus(false);
@@ -287,9 +289,9 @@ $('btn-clear').addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Words: the state as the user reads it (second person), and as their AI reads it.
 
-function speak(s) {
+function speak(s, local) {
   if (!s) return pausedUntil ? 'Unspoken is resting.' : 'Unspoken is paused.';
-  if (s.signal === 'lost') return 'Can\'t see you clearly.';
+  if (s.signal === 'lost') return local?.reading === false ? 'Can\'t get a reading right now.' : 'Can\'t see you clearly.';
   if (s.learning) return 'Getting to know your usual.';
   if (s.away) return 'You\'ve stepped away.';
   const feel = [];
@@ -306,6 +308,7 @@ function speak(s) {
 function why(s, local, overridden, hint) {
   if (!s) return '';
   if (overridden) return 'Set from the demo controls.';
+  if (s.signal === 'lost' && !local.reading) return `Why: ${hint || 'Presage stopped reading.'} Until it's back, your assistants are told nothing about you.`;
   if (s.signal === 'lost') {
     const frames = local.fps == null ? 'no frames from the camera yet' : `the camera is sending ${local.fps} frames a second, and Unspoken needs at least ${MIN_FPS}`;
     return `Why: ${frames}. ${hint || 'Check that no other app is using the camera.'}`;
@@ -317,6 +320,9 @@ function why(s, local, overridden, hint) {
   if (strained && local.pulse && local.baselinePulse && local.pulse - local.baselinePulse >= 8) parts.push(`pulse ${round(local.pulse)}, your usual ${round(local.baselinePulse)}`);
   if (strained && s.fatigue !== 'elevated' && local.blinkRate && local.baselineBlinkRate && local.blinkRate >= local.baselineBlinkRate * 2) {
     parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
+  }
+  if (s.strain != null && !s.away && !parts.length && local.pulse == null && !window.unspoken.noPulse) {
+    return 'Going by your blinks for now. For a pulse too, sit still for a moment with light on your face.';
   }
   if (s.strain == null && !s.away) parts.push(`no steady pulse reading yet${hint ? ` (${hint.replace(/\.$/, '').toLowerCase()})` : ''}`);
   if (s.fatigue === 'elevated' && local.blinkRate && local.baselineBlinkRate) parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
@@ -418,7 +424,7 @@ function tick() {
 
 function render(shared, snap) {
   const s = shared?.state || null;
-  setSentence(speak(s));
+  setSentence(speak(s, snap?.local));
   renderWords(s);
   aura.setState(s);
   $('guidance').textContent = shared ? shared.guidance : 'Work as normal.';

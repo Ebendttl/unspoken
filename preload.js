@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('unspoken', {
   startSensing: () => ipcRenderer.invoke('unspoken:start'),
   stopSensing: () => ipcRenderer.invoke('unspoken:stop'),
   publishState: (state) => ipcRenderer.send('unspoken:state', state),
+  setTheme: (theme) => ipcRenderer.send('unspoken:theme', theme),
   reportStatus: (status) => ipcRenderer.send('unspoken:status', status),
   onCommand: on('unspoken:command'),
   onSignal: on('unspoken:signal'),

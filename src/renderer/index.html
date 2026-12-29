@@ -7,12 +7,14 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:;"
     />
     <title>Unspoken</title>
+    <script src="../../dist/theme.js"></script>
     <link rel="stylesheet" href="../../dist/style.css" />
   </head>
   <body>
     <header class="bar">
       <p class="wordmark"><img class="mark" src="../../assets/mark.svg" alt="" />Unspoken <span>Your AI hears what you don't say.</span></p>
       <div class="bar-actions">
+        <div class="theme"></div>
         <p id="status" class="status" data-on="false">Paused</p>
         <button id="btn-pause-hour" class="link" hidden>Pause for an hour</button>
         <button id="btn-toggle" class="button">Start sensing</button>
@@ -29,7 +31,7 @@
           <p class="told"><span>Your AI is told:</span> <em id="guidance">Work as normal.</em></p>
           <div id="learning" class="learning" hidden>
             <div class="track"><div id="learning-bar"></div></div>
-            <p>Learning your usual pulse and blink rate. Work as you normally would.</p>
+            <p id="learning-text">Learning your usual pulse and blink rate. Work as you normally would.</p>
           </div>
         </div>
       </section>
@@ -41,7 +43,7 @@
             <p id="cam-off" class="cam-off">Camera off</p>
           </div>
           <figcaption>
-            <span id="cam-info">Video stays on this computer.</span>
+            <span id="cam-info">Video stays on this device.</span>
             <button id="btn-hide-face" class="link" aria-pressed="false">Hide my face</button>
           </figcaption>
           <p id="hint" class="hint"></p>

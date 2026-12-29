@@ -4,12 +4,21 @@
  * talking sends out ripples, and away settles into a slow breath.
  */
 
-const COLORS = {
+const NIGHT = {
   lamp: [233, 168, 107],
   sage: [169, 194, 160],
   dusk: [169, 157, 218],
   ember: [226, 113, 78],
 };
+
+// By day the glow sits on a pale ground, so it needs deeper colours to show.
+const DAY = {
+  lamp: [245, 158, 66],
+  sage: [112, 184, 122],
+  dusk: [134, 116, 228],
+  ember: [236, 88, 46],
+};
+const palette = () => (document.documentElement.dataset.theme === 'day' ? DAY : NIGHT);
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const rgba = ([r, g, b], a) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${a})`;
@@ -132,6 +141,7 @@ export class Aura {
     const c = this.current;
     ctx.clearRect(0, 0, w, h);
 
+    const COLORS = palette();
     const steady = mix(COLORS.lamp, COLORS.sage, 0.35);
     let core = mix(steady, COLORS.ember, c.warmth);
     core = mix(core, COLORS.dusk, c.dusk * 0.8);

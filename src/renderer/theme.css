@@ -1,0 +1,104 @@
+/* The two themes, shared by the app's window and the website. Night is lamplight on umber;
+   Day is a window in the morning. Colours used for words are darker by day, so they stay readable. */
+:root {
+  --ground: #1e1915;
+  --raised: #261f1a;
+  --line: #3a3129;
+  --ink: #f0e7d9;
+  --ink-soft: #b3a797;
+  --lamp: #e9a86b;
+  --sage: #a9c2a0;
+  --dusk: #a99dda;
+  --ember: #ea7d5b;
+  --lamp-fill: #e9a86b;
+  --lamp-fill-hover: #f1b985;
+  --on-lamp: #2a1c10;
+  --veil: 30, 25, 21;
+  color-scheme: dark;
+}
+
+:root[data-theme='day'] {
+  --ground: #edf1f2;
+  --raised: #dfe7e9;
+  --line: #c3d0d4;
+  --ink: #182225;
+  --ink-soft: #4a5b62;
+  --lamp: #8f4a0b;
+  --sage: #2c6038;
+  --dusk: #54459f;
+  --ember: #a93413;
+  --lamp-fill: #f0a557;
+  --lamp-fill-hover: #f6b873;
+  --veil: 237, 241, 242;
+  color-scheme: light;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink: #fffaf2;
+    --ink-soft: #dccfbd;
+    --line: #8a7b6b;
+  }
+  :root[data-theme='day'] {
+    --ink: #000;
+    --ink-soft: #26343a;
+    --line: #6b7f86;
+  }
+}
+
+/* The mark is drawn in cream; by day it's drawn in ink. */
+:root[data-theme='day'] .mark,
+:root[data-theme='day'] .step-mark {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='24 92 202 70' fill='none'%3E%3Cpath d='M36 150H64C90 150 88 110 114 110 140 110 138 150 164 150H188' stroke='%23182225' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='214' cy='150' r='10' fill='%23df8a34'/%3E%3C/svg%3E");
+}
+
+.theme {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.theme label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.theme label:hover {
+  color: var(--ink);
+}
+
+.theme input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme label:has(input:checked) {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.theme label:has(input:focus-visible) {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+.theme svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
