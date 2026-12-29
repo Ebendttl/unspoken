@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unspoken: the film</title>
+    <meta name="description" content="A short film of Unspoken: the real app window, a simulated person, and what an AI assistant is told." />
+    <meta property="og:title" content="Unspoken: the film" />
+    <meta property="og:description" content="A short film of Unspoken: the real app window, a simulated person, and what an AI assistant is told." />
+    <meta property="og:image" content="https://unspoken-mcp.vercel.app/social.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1e1915" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
+      <nav aria-label="Main">
+        <a href="/guide/">Test guide</a>
+        <a href="/demo/" aria-current="page">Film</a>
+        <a href="https://github.com/Ebendttl/unspoken">GitHub</a>
+      </nav>
+    </header>
+    <main class="film">
+      <h1 id="title">Unspoken, the film</h1>
+      <video id="film" controls playsinline preload="metadata" poster="/film/poster.jpg" width="1920" height="1080">
+        <source src="/film/unspoken.mp4" type="video/mp4" />
+        <track kind="captions" src="/film/captions.vtt" srclang="en" label="English" />
+        <a href="/film/unspoken.mp4">Download the film</a>
+      </video>
+      <p class="note">Filmed from the real app window, running on a simulated person. No camera was used, and the assistant's reply is an example.</p>
+      <h2>Chapters</h2>
+      <ol class="chapters" id="chapters"></ol>
+      <p class="actions"><a class="button" href="/">Try it yourself</a> <a class="button quiet" href="/guide/">Open the test guide</a></p>
+    </main>
+    <script src="/demo.js"></script>
+  </body>
+</html>
