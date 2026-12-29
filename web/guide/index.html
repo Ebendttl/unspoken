@@ -11,29 +11,32 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#1e1915" />
     <link rel="icon" href="/icon.png" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/site.css" />
   </head>
-  <body>
+  <body id="top">
     <header class="top">
-      <a class="brand" href="/"><img src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
+      <a class="brand" href="/"><img class="mark" src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
       <nav aria-label="Main">
         <a href="/guide/" aria-current="page">Test guide</a>
         <a href="/demo/">Film</a>
         <a href="https://github.com/Ebendttl/unspoken">GitHub</a>
       </nav>
+      <div class="theme"></div>
     </header>
     <main class="guide">
       <h1>Test guide</h1>
-      <p class="lede">14 short steps, about 18 minutes. The first nine need only this browser. Each step says what to do and what you should see. Your ticks are saved on this device.</p>
+      <p class="lede">16 short steps, about 21 minutes. The first 11 need only this browser. Each step says what to do and what you should see. Your ticks are saved on this device.</p>
       <p class="count" id="count" aria-live="polite"></p>
       <noscript>This guide needs JavaScript to show its steps.</noscript>
       <div id="parts"></div>
       <section class="part">
         <h2>Not bugs</h2>
         <ul class="plain">
-          <li>In the browser version the clock runs 12 times faster than yours, and 60 times faster late at night. Times inside the assistant's copy follow that clock.</li>
+          <li>With the simulated person the clock runs 12 times faster than yours, and 60 times faster late at night. Times inside the assistant's copy follow that clock. With your own camera it runs at normal speed.</li>
           <li>Returning to “Working quietly” takes about ten seconds, because blinks are counted over two minutes.</li>
-          <li>On a real webcam the pulse often drops out. Unspoken then says it can't read your strain.</li>
+          <li>On a real webcam the pulse often drops out. Unspoken then goes by your blinks, or says it can't tell.</li>
+          <li>Your camera pauses when you switch to another tab, because browsers stop hidden pages. The app then says it can't see you clearly.</li>
           <li>Talking to yourself for long enough looks like a call.</li>
         </ul>
       </section>
@@ -45,6 +48,7 @@
         <p>Paste them into <a href="https://github.com/Ebendttl/unspoken/issues/new">a new GitHub issue</a>.</p>
       </section>
     </main>
+    <!-- footer -->
     <script src="/guide.js"></script>
   </body>
 </html>

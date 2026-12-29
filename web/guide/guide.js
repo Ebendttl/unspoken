@@ -1,6 +1,7 @@
+import '../footer.js';
 import { PARTS } from './steps.js';
 
-const KEY = 'unspoken-guide';
+const KEY = 'unspoken-guide-2'; // ticks are kept by step number, so new steps need a new key
 const total = PARTS.reduce((n, p) => n + p.steps.length, 0);
 let answers = {};
 try {

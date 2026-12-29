@@ -2,7 +2,8 @@
 
 **Your AI hears what you don't say.**
 
-**[Try it in your browser](https://unspoken-mcp.vercel.app)** (no camera needed), follow the
+**[Try it in your browser](https://unspoken-mcp.vercel.app)** (with your own camera, or a simulated
+person), follow the
 **[test guide](https://unspoken-mcp.vercel.app/guide/)**, or watch the
 **[66-second film](https://unspoken-mcp.vercel.app/demo/)**.
 
@@ -25,14 +26,15 @@ and shares those labels, never the raw numbers, with any AI assistant you connec
 | **Focused** | Present, not on a call, no strain, not tired |
 
 Unspoken learns your usual pulse and blink rate from the first 90 seconds of clear camera time,
-then keeps adjusting slowly while you're settled.
+then keeps adjusting slowly while you're settled. Seconds with nobody in view teach it nothing, and
+a pulse that only turns up later gets its usual from its own first readings.
 
 Unspoken doesn't read facial expressions: on an ordinary webcam they changed almost every frame, so
 they were noise, and it no longer asks the camera software for them.
 
 It never guesses. If the camera delivers fewer than 10 frames a second for more than 3 seconds,
-the state's `signal` is `lost` and every label is `null` (unknown). Without a pulse reading, `strain`
-is `null`, and `fatigue` is `null` until there's a blink rate to compare with your usual. Assistants are told to treat
+the state's `signal` is `lost` and every label is `null` (unknown). Without a pulse it goes
+by blinking alone, and says so. Without either, `strain` and `fatigue` are `null`. Assistants are told to treat
 unknown as "work as normal", the hook adds nothing, and `last_reading_at` says when the last clear
 reading was.
 
@@ -61,6 +63,9 @@ Claude adapts without having to ask.
   the assistant was told.
 - **Why?** Under your state, Unspoken shows the reason in your own numbers (for example *pulse 82,
   your usual 70*). That line never leaves the app.
+- **It recovers by itself.** SmartSpectra stops reading after a network error. Unspoken notices, says
+  so, tells assistants nothing about you, and starts it again.
+- **Day or night.** The window follows your computer's light or dark setting, or your own choice.
 - **It stays out of the way.** Closing the window keeps Unspoken in the tray, whose icon changes
   with your state, and shows a small always-on-top pill with one word and a dot that beats with
   your pulse. Pause from the tray, the pill, the header (*Pause for an hour*), or anywhere with
@@ -154,8 +159,14 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 - `scripts/make-icons.py`: draws `assets/mark.svg`, the app icon and the tray icons from one set of
   geometry (`python3 scripts/make-icons.py`, needs Pillow).
 
-- `web/`: the browser version. It's the same window and the same state logic; `web/sim.js` plays the
-  person and `web/bridge.js` stands in for Electron. The film is shot from it, frame by frame.
+- `src/renderer/theme.css`: the day and night colours, shared by the app and the website.
+- `web/`: the browser version. It's the same window and the same state logic, with `web/bridge.js`
+  standing in for Electron. The film is shot from it, frame by frame.
+  - `web/camera.js` and `web/face.js` read your own camera with Google's
+    [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker), inside the
+    tab. SmartSpectra has no browser version, so there's no pulse there, and the app says it doesn't know.
+  - `web/sim.js` decides what the simulated person's body does, and `web/person/` draws her. She was
+    made with AI and doesn't exist.
 
 ```bash
 npm test       # state logic, the simulated person, and a real MCP client against the server
@@ -165,4 +176,4 @@ npm run film   # film the demo again (needs ffmpeg and Playwright)
 
 ## License
 
-MIT for this project's code. The SmartSpectra SDK is licensed separately by Presage Technologies.
+MIT for this project's code. MediaPipe is Apache-2.0. The SmartSpectra SDK is licensed separately by Presage Technologies.
