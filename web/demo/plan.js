@@ -10,7 +10,7 @@ export const SHOTS = [
   { id: 'pressure', seconds: 10, scene: 'pressure', from: 3, ask: 5.5, say: 'The pressure builds. It\'s told to be brief.', reply: 'Delete node_modules, then run npm ci. That fixes this error.', chapter: 'Under pressure', about: 'A pulse well above your usual turns the glow ember.' },
   { id: 'late', seconds: 9, scene: 'late', from: 12, ask: 4.5, say: 'Late at night, it\'s told to suggest a place to stop.', reply: 'This can wait. I\'ve left a note so you can pick it up tomorrow.', chapter: 'Late at night', about: 'Ten minutes of heavy blinking reads as tired.' },
   { id: 'stall', seconds: 8, scene: 'stall', from: 1, ask: 5, say: 'If it can\'t see you clearly, it says so.', chapter: 'When it can\'t tell', about: 'No clear picture means unknown, never a guess.' },
-  { id: 'words', seconds: 5.5, card: 'Your AI gets the words. The numbers stay with you.', chapter: 'What is shared', about: 'Labels leave the app. Your pulse, blinks and video don\'t.' },
+  { id: 'words', seconds: 5.5, card: 'Your AI gets the words. It never sees the numbers.', chapter: 'What is shared', about: 'Assistants get labels, never your pulse, blinks or video.' },
   { id: 'end', seconds: 6, card: 'Unspoken', small: 'unspoken-mcp.vercel.app', note: 'The app is real. The person is simulated, and the AI\'s replies are examples.' },
 ];
 

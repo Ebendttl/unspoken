@@ -52,8 +52,8 @@ Claude adapts without having to ask.
 
 ## Using it
 
-- **No account, ever.** Unspoken lives on your computer; there's nothing to sign up for.
-- **First run** walks you through consent, learning your usual (about 90 seconds), and connecting
+- **No Unspoken account.** You only need your own Presage key, for the sensor.
+- **First run** walks you through consent, your Presage key, learning your usual (about 90 seconds), and connecting
   your AI. *Connect* sets up Claude Code for you (on this computer, or inside WSL when Unspoken
   runs on Windows): it adds Unspoken's MCP server and an HTTP prompt hook, after backing up your
   settings. *Disconnect* removes exactly what it added.
@@ -62,7 +62,7 @@ Claude adapts without having to ask.
 - **Every read is visible.** A thread of light runs from the aura to *Read by your AI*, with what
   the assistant was told.
 - **Why?** Under your state, Unspoken shows the reason in your own numbers (for example *pulse 82,
-  your usual 70*). That line never leaves the app.
+  your usual 70*). Assistants never see that line.
 - **It recovers by itself.** SmartSpectra stops reading after a network error. Unspoken notices, says
   so, tells assistants nothing about you, and starts it again.
 - **Day or night.** The window follows your computer's light or dark setting, or your own choice.
@@ -78,9 +78,10 @@ Needs Node.js 20 or newer and a free Presage API key from
 
 ```bash
 npm install
-cp .env.example .env   # then set PRESAGE_API_KEY in .env
-npm start
+npm start              # the app asks for your key the first time
 ```
+
+To skip that step while developing, `cp .env.example .env` and set `PRESAGE_API_KEY` there.
 
 The MCP server listens on `http://127.0.0.1:7341/mcp`. The app shows your access token and a ready
 command to connect Claude Code:
@@ -126,20 +127,28 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 
 ## Consent and data handling
 
-- **Opt-in.** The camera starts only after you read what Unspoken does and choose
-  *Turn on my camera*. *Stop sensing* turns it off at any time, and assistants are then told your
+- **Opt-in.** The camera starts only after you read what Unspoken does, and what Presage receives, and
+  choose *I agree, turn on my camera*. The app enforces this, and asks again if what you agreed to changes. *Stop sensing* turns it off at any time, and assistants are then told your
   state is unknown.
 - **Labels only.** Assistants receive labels such as *on a call* or *strain elevated*, a summary and
-  suggestions. Pulse, heart-rate variability and blink counts never leave the app.
+  suggestions, never your pulse, heart-rate variability or blink counts.
+- **Presage receives your readings.** While it runs, the SmartSpectra SDK automatically sends readings
+  such as pulse and heart-rate variability to Presage in the United States. Presage stores them, and its
+  AI provider, Anthropic, analyses them. Apps can't turn this off. Camera pictures are processed on your
+  computer and aren't sent. See [Presage's SDK privacy policy](https://presagetech.com/legal/privacy-policy).
+  The browser version doesn't use Presage and sends nothing.
 - **You see every read.** Each request from an assistant appears in *Read by your AI*, with the
   time, the client and what it received.
 - **No video, ever, and no history by default.** Unspoken saves the list of assistants with their
-  keys, and a note that you've finished the first run. *Connect* also edits Claude Code's settings,
+  keys, your Presage key (encrypted for your computer account), and notes that you've agreed and finished
+  the first run. *Connect* also edits Claude Code's settings,
   after backing them up. Your readings are saved only if you press *Record 10 minutes for tuning*, to a
   file on your computer.
 - **Locked down.** Only clients with your token can connect, and requests from web pages (any
   `Origin` header) are refused, so a website can't read your state.
-- **Telemetry off.** SmartSpectra SDK telemetry is disabled (`enableTelemetry: false`).
+- **Telemetry off.** The SDK's technical telemetry is disabled (`enableTelemetry: false`). That is separate
+  from the readings above.
+- **Adults only.** Presage's terms don't allow its SDK to be used with anyone under 18.
 - **Not medical.** These are rough, non-medical signals to make conversations with an assistant go
   better. Unspoken doesn't diagnose anything, and its instructions tell assistants not to comment on
   your body or health.
@@ -150,6 +159,7 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 
 - `main.js`: Electron main process. Runs SmartSpectra through `bindSmartSpectraIpc` and starts the
   MCP server.
+- `setup.js`: what the person agreed to, and their Presage key.
 - `server.js`: MCP server (Streamable HTTP, stateless) plus a plain `/state` endpoint for hooks.
 - `src/signals.js`: SmartSpectra metrics (pulse, HRV, blinks, talking, face presence)
   as plain events.

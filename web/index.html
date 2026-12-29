@@ -84,15 +84,14 @@
       <section class="own">
         <div>
           <h2>Get the whole app, pulse included</h2>
-          <p>The desktop app reads your pulse through Presage, and connects to a real AI assistant. You need Node.js 20 or newer, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video and numbers stay on your computer.</p>
+          <p>The desktop app reads your pulse through Presage, and connects to a real AI assistant. You need Node.js 20 or newer, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video stays on your computer. Presage's sensor sends readings such as your pulse to Presage, and the app tells you so before it starts.</p>
           <p><a class="button" href="/guide/#desktop">Follow the setup steps</a></p>
         </div>
         <pre tabindex="0">git clone https://github.com/Ebendttl/unspoken
 cd unspoken
 npm install
-cp .env.example .env
-# paste your Presage key into .env, then:
-npm start</pre>
+npm start
+# the app asks for your Presage key</pre>
       </section>
     </main>
 
