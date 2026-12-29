@@ -118,7 +118,7 @@ try {
     fs.mkdirSync(finished, { recursive: true });
     fs.writeFileSync(path.join(out, 'shots.txt'), SHOTS.map((s) => `file '${s.id}.mp4'`).join('\n'));
     fs.writeFileSync(path.join(out, 'sound.wav'), soundtrack());
-    run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', 'film/shots.txt', '-i', 'film/sound.wav', '-c:v', 'copy', '-af', 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', path.join(finished, 'unspoken.mp4')]);
+    run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-i', 'film/shots.txt', '-i', 'film/sound.wav', '-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', path.join(finished, 'unspoken.mp4')]);
     run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(startOf('pressure') + 7.5), '-i', path.join(finished, 'unspoken.mp4'), '-frames:v', '1', '-q:v', '3', path.join(finished, 'poster.jpg')]);
     // The picture for link previews: the moment an assistant reads that you're on a call.
     run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(startOf('call') + 5.35), '-i', path.join(finished, 'unspoken.mp4'), '-frames:v', '1', '-vf', 'scale=1200:-2,crop=1200:630:0:0', '-q:v', '3', path.join(root, 'web/public/social.jpg')]);
