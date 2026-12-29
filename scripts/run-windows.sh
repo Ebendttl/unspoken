@@ -24,9 +24,15 @@ rsync -a --delete --exclude node_modules --exclude dist --exclude .git --exclude
 cat > "$dest/run-windows.cmd" <<'EOF'
 @echo off
 set "PATH=%ProgramFiles%\nodejs;%PATH%"
+fc /b package-lock.json node_modules\.unspoken-lock >nul 2>&1 && goto run
 call npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 || exit /b 1
+copy /y package-lock.json node_modules\.unspoken-lock >nul
+:run
 call npm start
 EOF
+# Packages are installed only when package-lock.json has changed, so a poor connection doesn't matter.
+sed -i 's/$/\r/' "$dest/run-windows.cmd"
+[ -n "${UNSPOKEN_LOG:-}" ] && export WSLENV="${WSLENV:+$WSLENV:}UNSPOKEN_LOG"
 
 cd "$dest"
 cmd.exe /c run-windows.cmd
