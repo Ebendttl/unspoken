@@ -74,7 +74,7 @@ function begin() {
     }
     camera.disabled = true;
     camera.textContent = 'Starting…';
-    $('camera-note').textContent = 'Say yes when your browser asks. The first time, face tracking takes a moment to load.';
+    $('camera-note').textContent = 'Say yes when your browser asks. The first time, it also downloads the face tracker, about 7 MB, which can take a minute on a slow connection.';
     switching = true;
     try {
       await demo.useCamera();
