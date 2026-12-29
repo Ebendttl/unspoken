@@ -183,9 +183,14 @@ export function desk(file, seat) {
   const body = { w, h, data: photo.data.slice() };
   bleed(body, mask.map((v, p) => (v && edge[p] > 0.93 ? 1 : 0)), 9);
   for (let p = 0; p < w * h; p++) {
-    const [x, y] = [p % w, Math.floor(p / w)];
-    const chin = x > 604 && x < 682 ? soft(430, 443, y) : 1; // that picture's own chin stays out of it
-    body.data[p * 4 + 3] = 255 * clamp((edge[p] - 0.38) / 0.5) * chin;
+    body.data[p * 4 + 3] = 255 * clamp((edge[p] - 0.38) / 0.5);
+  }
+  // That picture's own chin comes out: her neck is carried up behind the head that goes there, so no gap shows when it moves.
+  for (let y = 421; y < 450; y++) {
+    for (let x = 588; x < 700; x++) {
+      const [to, from] = [(y * w + x) * 4, (450 * w + Math.max(591, Math.min(696, x))) * 4];
+      for (let c = 0; c < 3; c++) body.data[to + c] = photo.data[from + c];
+    }
   }
 
   // The room: the wall fitted where she was, the desk carried on, and the laptop with no hands on it.
@@ -276,9 +281,10 @@ export function heads(file) {
         const light = (r + g + b) / 3;
         const neck = y > cy + 95;
         const jumper = neck && light > 118 && r - b < 62;
-        const beside = Math.abs(x - cx) > (x > cx ? 69 : 76) && y > cy + 12; // the lamp's light on the wall
-        if (jumper || beside || !(near(x, y) || (neck && Math.abs(x - 210.5) < 47.5))) continue;
-        matte[p] = clamp(Math.max((dark - 9) / 34, light < 165 ? (red - 16) / 26 : 0));
+        // Beside her far ear the lamp lights the wall, so there she is simply whatever is dark.
+        const ear = x > cx + 44 && y > cy - 14 && y < cy + 92;
+        if (jumper || !(near(x, y) || (neck && Math.abs(x - 210.5) < 47.5))) continue;
+        matte[p] = ear ? clamp((122 - light) / 40) : clamp(Math.max((dark - 9) / 34, light < 165 ? (red - 16) / 26 : 0));
         mask[p] = matte[p] > 0.5 ? 1 : 0;
       }
     }

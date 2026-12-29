@@ -1,8 +1,8 @@
 /**
  * Draws the simulated person as a live camera would see her: at her desk, working on her laptop.
  * She is made of photographs in layers. The room stays still, and her shoulders stay level. Her
- * hands and each finger move on their own. Her head tilts in one piece and never changes size; turning
- * moves the features inside its outline, and five expressions blend into each other.
+ * hands and each finger move on their own. Her head moves in one piece and never changes shape,
+ * and five expressions blend into each other.
  * See README.md for where the pictures came from.
  */
 import { Manner } from './manner.js';
@@ -136,8 +136,8 @@ void main() {
   p += u_smile * near * vec2(way * 0.017 * corner, -0.028 * corner - 0.011 * cheek + 0.004 * under);
   float brows = bump(vec2(a_at.x - u_eyes.x, a_at.y - u_eyes.y + 0.075), vec2(0.075, 0.045)) + bump(vec2(a_at.x - u_eyes.z, a_at.y - u_eyes.w + 0.075), vec2(0.075, 0.045));
   p.y -= u_brow * near * 0.017 * min(1.0, brows);
-  // Turning and nodding slide her features across her head, most in the middle and not at all at its outline,
-  // so the head keeps its shape. Tilting turns all of it, in one piece.
+  // Her head moves in one piece, so she always looks like herself. Turning and nodding add only a hint of depth:
+  // the middle of her face travels a pixel or two further than its edge.
   p += u_turn.xy * inside;
   float cr = cos(u_turn.z), sr = sin(u_turn.z);
   vec2 q = p - u_neck;
@@ -184,6 +184,9 @@ void main() {
   gl_FragColor = c;
 }`];
 
+/** Eyes reach `most` and no further, easing off as they get there. */
+const eyes = (to, most) => most * Math.tanh(to / most);
+
 export class Person {
   constructor(base = '/person/') {
     this.canvas = document.createElement('canvas');
@@ -207,10 +210,10 @@ export class Person {
       const ctx = this.canvas.getContext('2d');
       const { view, head } = mesh;
       const k = W / view.w;
-      const eyes = [468, 473].map((i) => mesh.points[i]);
+      const [left, right] = [468, 473].map((i) => mesh.points[i]);
       ctx.drawImage(room, 0, 0, W, H);
       ctx.drawImage(body, (mesh.body.x - view.x) * k, (mesh.body.y - view.y) * k, mesh.body.w * k, mesh.body.h * k);
-      ctx.drawImage(heads, 0, 0, heads.width / 3, heads.height / 2, (head.x - ((eyes[0][0] + eyes[1][0]) / 2) * head.size - view.x) * k, (head.y - ((eyes[0][1] + eyes[1][1]) / 2) * head.size - view.y) * k, mesh.aspect * head.size * k, head.size * k);
+      ctx.drawImage(heads, 0, 0, heads.width / 3, heads.height / 2, (head.x - ((left[0] + right[0]) / 2) * head.size - view.x) * k, (head.y - ((left[1] + right[1]) / 2) * head.size - view.y) * k, mesh.aspect * head.size * k, head.size * k);
       this.ready = true;
       return;
     }
@@ -323,10 +326,10 @@ export class Person {
         this.paint(this.body, { ...torso, u_behind: 0 });
         this.paint(this.head, {
           ...light, ...leaning,
-          u_blink: now.blink, u_ah: now.ah, u_oh: now.oh, u_strain: now.strain, u_smile: now.smile, u_brow: now.brow,
-          u_gaze: [0.0155 * now.gazeX, 0.0075 * now.gazeY],
-          u_turn: [0.05 * Math.tanh(now.yaw * 3.2), 0.032 * Math.tanh(now.pitch * 4), now.roll * 0.8],
-          u_shift: [now.x * 0.2 + now.yaw * 0.03, 0.3 * now.y + now.pitch * 0.05],
+          u_blink: now.blink, u_ah: now.ah, u_oh: 0.62 * now.oh, u_strain: now.strain, u_smile: 0.62 * now.smile, u_brow: now.brow,
+          u_gaze: [0.0155 * eyes(now.gazeX, 0.5), 0.0075 * eyes(now.gazeY, now.gazeY < 0 ? 0.35 : 0.6)],
+          u_turn: [0.011 * Math.tanh(now.yaw * 3), 0.007 * Math.tanh(now.pitch * 4), now.roll * 0.8],
+          u_shift: [now.x * 0.2 + now.yaw * 0.05, 0.3 * now.y + now.pitch * 0.07],
         });
       }
       this.paint(this.room, { ...light, u_front: 1 });
