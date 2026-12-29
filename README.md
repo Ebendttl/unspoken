@@ -13,13 +13,15 @@ and shares those labels, never the raw numbers, with any AI assistant you connec
 | Label | Signals behind it (relative to *your* usual) |
 | --- | --- |
 | **Away** | No face in view for 8 seconds |
-| **On a call** | Talking detected for more than a third of the last 15 seconds |
-| **Strain** (low / elevated / high) | Pulse above your baseline, heart-rate variability stress index, frowning |
-| **Tired** | Blinking much more than your usual |
+| **On a call** | Talking for at least half of the last 20 seconds |
+| **Strain** (low / elevated / high) | Pulse at least 8 above your usual (18 for high), a raised heart-rate variability stress index, or a fresh surge in blinking |
+| **Tired** | That surge in blinking lasting 10 minutes |
 | **Focused** | Present, not on a call, no strain, not tired |
 
 Unspoken learns your usual pulse and blink rate from the first 90 seconds of clear camera time,
 then keeps adjusting slowly while you're settled.
+
+Facial expressions are ignored: on an ordinary webcam they changed almost every frame, so they were noise.
 
 It never guesses. If the camera delivers fewer than 10 frames a second for more than 3 seconds,
 the state's `signal` is `lost` and every label is `null` (unknown). Without a pulse reading, `strain`
