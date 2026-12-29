@@ -1,6 +1,6 @@
 // One-click setup for Claude Code: finds its config on this machine (natively, or
 // inside WSL when Unspoken runs on Windows), and adds or removes Unspoken's MCP
-// server and prompt hook. Every file is backed up before it is changed.
+// server and prompt hook. Each file is backed up as it was before Unspoken first touched it.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -40,8 +40,8 @@ function readJson(file) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 }
 
-function writeJsonWithBackup(file, data) {
-  if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.unspoken-backup`);
+function writeJson(file, data, { backup = false } = {}) {
+  if (backup && fs.existsSync(file)) fs.copyFileSync(file, `${file}.unspoken-backup`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
 }
@@ -63,10 +63,12 @@ function withoutOurHooks(settings) {
 }
 
 function connect(home, { baseUrl, token }) {
+  // Back up only what was there before Unspoken: reconnecting mustn't replace that copy with our own changes.
+  const backup = !isConnected(home);
   const configFile = path.join(home, '.claude.json');
   const config = readJson(configFile);
   config.mcpServers = { ...(config.mcpServers || {}), [SERVER_NAME]: { type: 'http', url: `${baseUrl}/mcp`, headers: { Authorization: `Bearer ${token}` } } };
-  writeJsonWithBackup(configFile, config);
+  writeJson(configFile, config, { backup });
 
   const settingsFile = path.join(home, '.claude', 'settings.json');
   const settings = withoutOurHooks(readJson(settingsFile));
@@ -85,7 +87,7 @@ function connect(home, { baseUrl, token }) {
       ],
     },
   ];
-  writeJsonWithBackup(settingsFile, settings);
+  writeJson(settingsFile, settings, { backup });
 }
 
 function disconnect(home) {
@@ -93,10 +95,10 @@ function disconnect(home) {
   const config = readJson(configFile);
   if (config.mcpServers?.[SERVER_NAME]) {
     delete config.mcpServers[SERVER_NAME];
-    writeJsonWithBackup(configFile, config);
+    writeJson(configFile, config);
   }
   const settingsFile = path.join(home, '.claude', 'settings.json');
-  if (fs.existsSync(settingsFile)) writeJsonWithBackup(settingsFile, withoutOurHooks(readJson(settingsFile)));
+  if (fs.existsSync(settingsFile)) writeJson(settingsFile, withoutOurHooks(readJson(settingsFile)));
 }
 
 /** Whether Unspoken is already set up in this home. */

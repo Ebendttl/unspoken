@@ -69,3 +69,12 @@ test('disconnect removes only what Unspoken added', () => {
   assert.deepEqual(hooks.map((h) => h.command), ['echo mine']);
   assert.ok(!isConnected(home));
 });
+
+test('the backup is the file from before Unspoken, even after connecting twice and disconnecting', () => {
+  const home = fakeHome();
+  const before = fs.readFileSync(path.join(home, '.claude.json'), 'utf8');
+  connect(home, { baseUrl: 'http://127.0.0.1:7341', token: 'one' });
+  connect(home, { baseUrl: 'http://127.0.0.1:7341', token: 'two' });
+  disconnect(home);
+  assert.equal(fs.readFileSync(path.join(home, '.claude.json.unspoken-backup'), 'utf8'), before);
+});
