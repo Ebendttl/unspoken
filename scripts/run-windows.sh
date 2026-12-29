@@ -17,7 +17,7 @@ win_home="$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
 dest="$(wslpath "$win_home")/unspoken"
 
 mkdir -p "$dest"
-rsync -a --delete --exclude node_modules --exclude dist --exclude .git ./ "$dest/"
+rsync -a --delete --exclude node_modules --exclude dist --exclude .git --exclude /web-dist --exclude /film ./ "$dest/"
 
 # A batch file avoids WSL's quoting of cmd.exe arguments. It puts Node's default
 # install folder on PATH in case this shell started before Node was installed.

@@ -3,7 +3,7 @@
  * (see native-signals.js); this relays its events and draws the preview frames.
  *
  * Events: pulse(bpm), hrv({ rmssd, baevsky }), blink(), talking(bool),
- * face(bool), hint(text), camera({ width, height } or { label }),
+ * face(bool), hint(text), reading(bool), camera({ width, height } or { label }),
  * fps(framesPerSecond), error({ code, message, retryable })
  */
 export class Signals {
@@ -34,11 +34,13 @@ export class Signals {
     }
   }
 
-  draw({ width, height, data }) {
+  /** Preview frames arrive as pixels from the main process, or as a picture in the browser version. */
+  draw({ width, height, data, image }) {
     if (!this.running || !this.canvas) return;
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
-    this.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+    if (image) this.canvas.getContext('2d').drawImage(image, 0, 0);
+    else this.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
   }
 
   async stop() {
