@@ -32,8 +32,8 @@ signals.on('hint', (hint) => {
 });
 
 let cameraMode = '';
-signals.on('camera', ({ width, height }) => {
-  cameraMode = `${width}×${height}`;
+signals.on('camera', ({ width, height, label }) => {
+  cameraMode = label || `${width}×${height}`;
 });
 signals.on('fps', (fps) => {
   engine?.frames(fps);
