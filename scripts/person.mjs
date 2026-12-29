@@ -1,6 +1,6 @@
 /**
- * Prepares the simulated person: finds her face in each picture of assets/person/sheet.png and
- * writes web/public/person/ (one picture atlas, one mesh). Run it again only if the sheet changes.
+ * Prepares the simulated person: cuts her pictures into layers, finds her face in each expression,
+ * and writes web/public/person/ (room, body, heads and a mesh). Run it again only if a picture changes.
  *
  *   npm run person      needs ffmpeg and Playwright's Chromium, like the film
  */
@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { FINGERS, desk, heads } from './person-layers.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -18,11 +19,23 @@ fs.mkdirSync(out, { recursive: true });
 // The sheet is three pictures by two; the app shows a 3:2 part of each.
 const tile = { w: 1264 / 3, h: 424 };
 const crop = { x: 0, y: 28, w: 1264 / 3, h: (1264 / 3) * (2 / 3) };
-const CELL = { w: 768, h: 512 };
+const CELL = { w: 640, h: 427 };
+/** What the camera sees of assets/person/desk.png. */
+const VIEW = { x: 128, y: 160, w: 1020, h: 680 };
+const BODY = { x: 288, y: 410, w: 704, h: 416 };
 
-const filters = [0, 1, 2, 3, 4, 5].map((i) => `[0]crop=${Math.floor(crop.w)}:${Math.floor(crop.h)}:${Math.round((i % 3) * tile.w)}:${Math.floor(i / 3) * tile.h + crop.y},scale=${CELL.w}:${CELL.h}:flags=lanczos,unsharp=5:5:0.7[t${i}]`);
-const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(root, 'assets/person/sheet.png'), '-filter_complex', `${filters.join(';')};[t0][t1][t2]hstack=3[a];[t3][t4][t5]hstack=3[b];[a][b]vstack`, '-frames:v', '1', '-q:v', '4', path.join(out, 'person.jpg')], { stdio: 'inherit' });
-if (made.status) throw new Error('ffmpeg failed');
+const save = ({ w, h, data }, name, filter, codec) => {
+  const { status } = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', '-', '-filter_complex', filter, '-frames:v', '1', ...codec, path.join(out, name)], { input: Buffer.from(data), stdio: ['pipe', 'inherit', 'inherit'] });
+  if (status) throw new Error('ffmpeg failed');
+};
+const part = (r) => `crop=${r.w}:${r.h}:${r.x}:${r.y}`;
+const picture = path.join(root, 'assets/person/sheet.png');
+const { room, body } = desk(path.join(root, 'assets/person/desk.png'), picture);
+save(room, 'room.jpg', part(VIEW), ['-q:v', '3']);
+save(body, 'body.webp', part(BODY), ['-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', '88']);
+const cells = [0, 1, 2, 3, 4, 5].map((i) => `[s${i}]crop=${Math.floor(crop.w)}:${Math.floor(crop.h)}:${Math.round((i % 3) * tile.w)}:${Math.floor(i / 3) * tile.h + crop.y},scale=${CELL.w}:${CELL.h}:flags=lanczos[t${i}]`);
+save(heads(picture), 'heads.webp', `split=6[s0][s1][s2][s3][s4][s5];${cells.join(';')};[t0][t1][t2]hstack=3[a];[t3][t4][t5]hstack=3[b];[a][b]vstack`, ['-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', '88']);
+fs.rmSync(path.join(out, 'person.jpg'), { force: true });
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png' };
 const server = http.createServer((req, res) => {
@@ -43,7 +56,7 @@ await browser.close();
 server.close();
 
 // ---------------------------------------------------------------------------
-// The mesh: her face, rings around it for hair and neck, and a still grid for the room.
+// The mesh: her face, and rings around it for hair and neck.
 
 const aspect = 1.5;
 const rest = faces[0];
@@ -75,24 +88,16 @@ function align(from) {
 }
 const fits = faces.map(align);
 
-// `near` is how firmly a point follows the head: 1 on the face, fading to 0 in the room.
+// `near` is how firmly a point follows the head: 1 on her head, fading to 0 where her neck meets her jumper.
 const points = rest.map(([x, y, z]) => ({ x, y, z, near: 1 }));
-for (const [scale, near] of [[1.12, 1], [1.3, 1], [1.5, 0.75], [1.75, 0.3], [2.05, 0]]) {
+for (const scale of [1.12, 1.3, 1.5, 1.8]) {
   OVAL.forEach((i, k) => {
     if (scale > 1.3 && k % 2) return;
     const [x, y] = [middle[0] + (rest[i][0] - middle[0]) * scale, middle[1] + (rest[i][1] - middle[1]) * scale];
-    if (x < 0.02 || x > aspect - 0.02 || y < 0.02 || y > 0.98) return;
-    const below = Math.max(0, Math.min(1, (y - chin) / 0.16));
-    points.push({ x, y, z: rest[i][2] * 0.95, near: near * (1 - below * 0.85) });
+    if (y > 1.12) return;
+    const below = Math.max(0, Math.min(1, (y - chin + 0.01) / 0.1));
+    points.push({ x, y, z: rest[i][2] * 0.95, near: 1 - below });
   });
-}
-const apart = (x, y) => Math.min(...points.map((p) => Math.hypot(p.x - x, p.y - y)));
-for (let i = 0; i <= 15; i++) {
-  for (let j = 0; j <= 10; j++) {
-    const [x, y] = [(i / 15) * aspect, j / 10];
-    const edge = i === 0 || j === 0 || i === 15 || j === 10;
-    if (edge || apart(x, y) > 0.07) points.push({ x, y, z: 0, near: 0 });
-  }
 }
 
 /** Joins the points into triangles (Bowyer-Watson). */
@@ -131,6 +136,11 @@ const round = (v) => Math.round(v * 1e4) / 1e4;
 
 const mesh = {
   aspect,
+  view: VIEW,
+  body: BODY,
+  fingers: FINGERS,
+  // Where her head goes in that view: the middle of her eyes, and how many pixels tall one picture is.
+  head: { x: 637.5, y: 312.5, size: 300 },
   // Each point: x, y, z, near, eyes, mouth, then where it moves to, and where it's found, in pictures 2 to 5.
   points: points.map((p, i) => {
     const eye = soft(1.75 - Math.min(...eyes.map(([x, y]) => Math.hypot((p.x - x) / 0.088, (p.y - y) / 0.05))));
@@ -141,7 +151,7 @@ const mesh = {
         const [x, y] = fits[k].to(at);
         return [x - p.x, y - p.y, at[0], at[1]];
       }
-      // Off the face, look where the head moved to, easing back to the same spot in the room.
+      // Off the face, look where the head moved to.
       const [x, y] = fits[k].back([p.x, p.y]);
       return [0, 0, p.x + (x - p.x) * p.near, p.y + (y - p.y) * p.near];
     });
