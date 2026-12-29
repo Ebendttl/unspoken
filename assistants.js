@@ -46,7 +46,13 @@ class Assistants {
   authorize(token) {
     const found = this.list.find((a) => a.token === token);
     if (!found) return null;
+    const previous = found.lastReadAt;
     found.lastReadAt = new Date().toISOString();
+    // Assistants can ask every few seconds; saving once a minute is enough for "last asked".
+    if (!previous || Date.now() - (this.savedReadAt || 0) > 60_000) {
+      this.savedReadAt = Date.now();
+      this.save();
+    }
     return found.name;
   }
 

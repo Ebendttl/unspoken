@@ -34,3 +34,11 @@ test('a damaged file is set aside and the app still starts', () => {
   assert.ok(fs.readdirSync(dir).some((f) => f.includes('damaged')));
   assert.ok(list.add('Claude Code').token);
 });
+
+test('when an assistant last asked survives a restart', () => {
+  const dir = folder();
+  const first = new Assistants(dir);
+  const { token } = first.add('Claude Code');
+  first.authorize(token);
+  assert.ok(new Assistants(dir).summary()[0].lastReadAt);
+});
