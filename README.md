@@ -2,6 +2,12 @@
 
 **Your AI hears what you don't say.**
 
+**[Try it in your browser](https://unspoken-mcp.vercel.app)** (no camera needed), follow the
+**[test guide](https://unspoken-mcp.vercel.app/guide/)**, or watch the
+**[66-second film](https://unspoken-mcp.vercel.app/demo/)**.
+
+[![Unspoken's window: "You're on a call." A line of light runs to "Claude Code asked how you are".](web/public/social.jpg)](https://unspoken-mcp.vercel.app)
+
 AI assistants only see your words. They can't tell you've been fighting the same failing test for
 an hour, that you just picked up a phone call, or that it's 1 AM and you're blinking at the screen.
 
@@ -21,7 +27,8 @@ and shares those labels, never the raw numbers, with any AI assistant you connec
 Unspoken learns your usual pulse and blink rate from the first 90 seconds of clear camera time,
 then keeps adjusting slowly while you're settled.
 
-Facial expressions are ignored: on an ordinary webcam they changed almost every frame, so they were noise.
+Unspoken doesn't read facial expressions: on an ordinary webcam they changed almost every frame, so
+they were noise, and it no longer asks the camera software for them.
 
 It never guesses. If the camera delivers fewer than 10 frames a second for more than 3 seconds,
 the state's `signal` is `lost` and every label is `null` (unknown). Without a pulse reading, `strain`
@@ -118,11 +125,13 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
   *Turn on my camera*. *Stop sensing* turns it off at any time, and assistants are then told your
   state is unknown.
 - **Labels only.** Assistants receive labels such as *on a call* or *strain elevated*, a summary and
-  suggestions. Pulse, heart-rate variability, blink counts and expressions never leave the app.
-- **You see every read.** Each request from an assistant appears in *Shared with your AI*, with the
+  suggestions. Pulse, heart-rate variability and blink counts never leave the app.
+- **You see every read.** Each request from an assistant appears in *Read by your AI*, with the
   time, the client and what it received.
-- **Nothing stored.** No video, images, vitals or history are saved. The only file Unspoken writes
-  is the access token.
+- **No video, ever, and no history by default.** Unspoken saves the list of assistants with their
+  keys, and a note that you've finished the first run. *Connect* also edits Claude Code's settings,
+  after backing them up. Your readings are saved only if you press *Record 10 minutes for tuning*, to a
+  file on your computer.
 - **Locked down.** Only clients with your token can connect, and requests from web pages (any
   `Origin` header) are refused, so a website can't read your state.
 - **Telemetry off.** SmartSpectra SDK telemetry is disabled (`enableTelemetry: false`).
@@ -137,7 +146,7 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 - `main.js`: Electron main process. Runs SmartSpectra through `bindSmartSpectraIpc` and starts the
   MCP server.
 - `server.js`: MCP server (Streamable HTTP, stateless) plus a plain `/state` endpoint for hooks.
-- `src/signals.js`: SmartSpectra metrics (pulse, HRV, blinks, talking, expressions, face presence)
+- `src/signals.js`: SmartSpectra metrics (pulse, HRV, blinks, talking, face presence)
   as plain events.
 - `src/states.js`: turns signals into labels against your own baseline.
 - `src/renderer/`: the app window.
@@ -145,8 +154,13 @@ address (`ip route show default` in WSL) instead of `127.0.0.1`.
 - `scripts/make-icons.py`: draws `assets/mark.svg`, the app icon and the tray icons from one set of
   geometry (`python3 scripts/make-icons.py`, needs Pillow).
 
+- `web/`: the browser version. It's the same window and the same state logic; `web/sim.js` plays the
+  person and `web/bridge.js` stands in for Electron. The film is shot from it, frame by frame.
+
 ```bash
-npm test   # state logic, plus a real MCP client against the server
+npm test       # state logic, the simulated person, and a real MCP client against the server
+npm run web    # build the browser version to web-dist/
+npm run film   # film the demo again (needs ffmpeg and Playwright)
 ```
 
 ## License
