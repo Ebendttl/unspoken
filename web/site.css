@@ -2,21 +2,13 @@
 @import '@fontsource/spectral/300-italic.css';
 @import '@fontsource/spectral/400.css';
 @import '@fontsource-variable/schibsted-grotesk';
+@import '../src/renderer/theme.css';
 
 :root {
-  /* The app's own palette: lamplight at night. */
-  --ground: #1e1915;
-  --raised: #261f1a;
-  --line: #3a3129;
-  --ink: #f0e7d9;
-  --soft: #b3a797;
-  --lamp: #e9a86b;
-  --sage: #a9c2a0;
-  --ember: #e2714e;
+  --soft: var(--ink-soft);
   --serif: 'Spectral', Georgia, serif;
   --sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   --edge: clamp(20px, 4vw, 56px);
-  color-scheme: dark;
 }
 
 * {
@@ -36,8 +28,7 @@ body {
 }
 
 main,
-.top,
-footer {
+.top {
   max-width: 1292px;
   margin: 0 auto;
   padding-inline: var(--edge);
@@ -108,8 +99,8 @@ pre {
   border: 0;
   border-radius: 999px;
   padding: 11px 22px;
-  background: var(--lamp);
-  color: #2a1c10;
+  background: var(--lamp-fill);
+  color: var(--on-lamp);
   font: 600 16px/1.3 var(--sans);
   text-decoration: none;
   cursor: pointer;
@@ -117,8 +108,8 @@ pre {
 
 .button:hover,
 #ask:hover {
-  background: #f1b985;
-  color: #2a1c10;
+  background: var(--lamp-fill-hover);
+  color: var(--on-lamp);
 }
 
 .button.quiet {
@@ -150,7 +141,9 @@ pre {
 
 .top nav {
   display: flex;
+  align-items: center;
   gap: 26px;
+  margin-left: auto;
 }
 
 .top nav a {
@@ -181,6 +174,33 @@ pre {
 
 .scenes p {
   margin: 0 0 14px;
+}
+
+.yours {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  margin-bottom: 18px;
+}
+
+.yours .button {
+  flex-shrink: 0;
+  min-width: 164px;
+}
+
+.yours .button[data-on='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.yours .button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.yours .note {
+  max-width: 44em;
+  margin: 0;
 }
 
 .choices {
@@ -313,17 +333,6 @@ pre {
   background: var(--raised);
 }
 
-footer {
-  padding-bottom: 56px;
-  color: var(--soft);
-  font-size: 15px;
-}
-
-footer p {
-  margin: 0;
-  padding-top: 34px;
-  border-top: 1px solid var(--line);
-}
 
 @media (max-width: 860px) {
   .intro,
@@ -331,8 +340,13 @@ footer p {
   .own {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Edge to edge, and as tall as its contents (site.js), so there's one page to scroll and not two. */
   .window {
+    width: calc(100% + 2 * var(--edge));
     height: 1130px;
+    margin-inline: calc(-1 * var(--edge));
+    border-inline: 0;
+    border-radius: 0;
   }
   .rules dl div {
     grid-template-columns: minmax(0, 1fr);
@@ -340,11 +354,196 @@ footer p {
   .given pre {
     min-height: 0;
   }
+  .own pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 560px) {
+  .yours {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .own pre,
+  .pair pre {
+    padding: 18px;
+    font-size: 13px;
+  }
+  .choices span {
+    padding: 10px 16px;
+  }
+  .top nav a {
+    padding-block: 10px;
+  }
+  /* Name and theme on the first line, pages on the second. */
+  .top nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+  .theme label {
+    width: 38px;
+    height: 38px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Foot: lit by whatever the app window says ---------------------------- */
+
+.foot {
+  --light: #e9a86b;
+  margin-top: clamp(40px, 6vw, 88px);
+  background: var(--light);
+  color: #211711;
+  transition: background 1.4s ease;
+}
+
+.foot[data-tone='sage'] {
+  --light: #a9c2a0;
+}
+
+.foot[data-tone='ember'] {
+  --light: #ea8261;
+}
+
+.foot[data-tone='dusk'] {
+  --light: #b3a8e0;
+}
+
+.foot[data-tone='dim'] {
+  --light: #b3a797;
+}
+
+.foot-in {
+  max-width: 1292px;
+  margin: 0 auto;
+  padding: clamp(40px, 5vw, 68px) var(--edge) 34px;
+}
+
+.foot :focus-visible {
+  outline-color: #211711;
+}
+
+.foot a {
+  text-decoration-color: rgba(33, 23, 17, 0.45);
+}
+
+.foot a:hover {
+  color: inherit;
+  text-decoration-color: currentColor;
+}
+
+.foot p {
+  margin: 0;
+}
+
+.foot .small {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.foot-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) auto auto minmax(0, 1.25fr);
+  gap: 36px clamp(32px, 5vw, 76px);
+}
+
+.foot-name p:first-child {
+  max-width: 11em;
+  margin-bottom: 14px;
+  font: 300 clamp(28px, 3vw, 38px) / 1.12 var(--serif);
+  letter-spacing: -0.015em;
+}
+
+.foot h2 {
+  margin-bottom: 10px;
+  font: 600 16px/1.4 var(--sans);
+  letter-spacing: 0;
+}
+
+.foot nav a {
+  display: block;
+  width: fit-content;
+  padding-block: 5px;
+  text-decoration-color: transparent;
+}
+
+.foot nav a:hover {
+  text-decoration-color: currentColor;
+}
+
+.foot div.small p + p {
+  margin-top: 10px;
+}
+
+.trace {
+  display: block;
+  width: 100%;
+  margin-block: clamp(36px, 5vw, 64px) clamp(14px, 2vw, 24px);
+  overflow: visible;
+}
+
+.trace path {
+  fill: none;
+  stroke: #211711;
+  stroke-width: 15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trace circle {
+  fill: #fff6ea;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.foot[data-written] .trace circle {
+  animation: keep-time var(--beat, 0.94s) ease-out infinite;
+}
+
+@keyframes keep-time {
+  12% {
+    transform: scale(1.45);
+  }
+  60% {
+    transform: none;
+  }
+}
+
+.lit-by:empty {
+  display: none;
+}
+
+.foot-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 32px;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 2px solid #211711;
+}
+
+@media (max-width: 860px) {
+  .foot-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foot-name,
+  .foot div.small {
+    grid-column: 1 / -1;
+  }
+  .foot nav a {
+    padding-block: 9px;
+  }
+  .trace path {
+    stroke-width: 19;
   }
 }
 

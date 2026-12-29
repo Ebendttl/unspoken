@@ -11,16 +11,18 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#1e1915" />
     <link rel="icon" href="/icon.png" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/site.css" />
   </head>
-  <body>
+  <body id="top">
     <header class="top">
-      <a class="brand" href="/"><img src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
+      <a class="brand" href="/"><img class="mark" src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
       <nav aria-label="Main">
         <a href="/guide/">Test guide</a>
         <a href="/demo/" aria-current="page">Film</a>
         <a href="https://github.com/Ebendttl/unspoken">GitHub</a>
       </nav>
+      <div class="theme"></div>
     </header>
     <main class="film">
       <h1 id="title">Unspoken, the film</h1>
@@ -29,11 +31,12 @@
         <track kind="captions" src="/film/captions.vtt" srclang="en" label="English" />
         <a href="/film/unspoken.mp4">Download the film</a>
       </video>
-      <p class="note">Filmed from the real app window, running on a simulated person. No camera was used, and the assistant's reply is an example.</p>
+      <p class="note">Filmed from the real app window, running on a simulated person who was made with AI and doesn't exist. No camera was used, and the assistant's reply is an example.</p>
       <h2>Chapters</h2>
       <ol class="chapters" id="chapters"></ol>
       <p class="actions"><a class="button" href="/">Try it yourself</a> <a class="button quiet" href="/guide/">Open the test guide</a></p>
     </main>
+    <!-- footer -->
     <script src="/demo.js"></script>
   </body>
 </html>

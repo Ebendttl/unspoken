@@ -1,35 +1,76 @@
 /* The desktop app's styles, plus what a browser and a phone need. */
 @import '../src/renderer/style.css';
 
-/* Recording writes a file on your computer, which only the desktop app can do. */
+/* Recording writes a file on your computer, which only the desktop app can do. The page has the theme switch. */
 #btn-record,
-#record-status {
+#record-status,
+.bar .theme {
   display: none;
 }
 
 @media (max-width: 860px) {
+  /* As tall as its contents: the page around it does the scrolling. */
+  html,
   body {
-    overflow: auto;
+    height: auto;
   }
   .bar {
-    padding: 0 18px;
+    gap: 12px;
+    padding: 0 20px;
   }
   .wordmark .mark,
   .wordmark span,
   #btn-pause-hour {
     display: none;
   }
+  .bar-actions {
+    min-width: 0;
+    gap: 14px;
+  }
+  .status {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .status::before {
+    flex-shrink: 0;
+  }
+  .button {
+    min-height: 40px;
+    flex-shrink: 0;
+  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 440px auto;
+    grid-template-rows: 460px auto;
   }
   .now {
     padding: 0 20px 26px;
   }
   .side {
+    gap: 26px;
     padding: 20px;
     border-left: 0;
     border-top: 1px solid var(--line);
     overflow: visible;
+  }
+  /* Two reads and room for them, so the page below doesn't move when one arrives. */
+  .reads ol {
+    min-height: 166px;
+  }
+  .reads li:nth-child(n + 3) {
+    display: none;
+  }
+  .tab {
+    padding-top: 8px;
+  }
+  .side .link {
+    min-height: 40px;
+  }
+  .homes li,
+  .assistants li {
+    padding: 2px 0;
+  }
+  .toggles label {
+    min-height: 40px;
   }
 }

@@ -1,3 +1,4 @@
+import '../footer.js';
 import { LENGTH, SHOTS, clock, startOf } from './plan.js';
 
 const film = document.getElementById('film');

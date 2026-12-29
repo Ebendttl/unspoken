@@ -1,17 +1,18 @@
 /**
  * Stands in for Electron's preload bridge, so the app's real window runs in a browser.
- * The camera is replaced by a simulated person whose time passes faster than yours.
- * No camera is opened and nothing is sent anywhere.
+ * The camera is replaced by a simulated person whose time passes faster than yours, or,
+ * if you ask for it, by your own camera read inside this tab (camera.js). Nothing is sent anywhere.
  */
-import { Person, SCENES } from './sim.js';
-import { Sketch } from './sketch.js';
+import { Person as Body, SCENES } from './sim.js';
+import { Person as Picture } from './person/person.js';
 
 const STEP_MS = 50;
 const CATCH_UP_MS = 500; // after a long pause, such as a hidden tab, carry on rather than jump ahead
-const FRAME_MS = 66;
+const FRAME_MS = 33;
+const CAMERA_LEARNS_MS = 30_000; // the desktop app takes 90 seconds; few visitors would wait that long
 
-const person = new Person();
-const sketch = new Sketch();
+const person = new Body(); // what the sensors would measure
+const picture = new Picture(); // and what the camera would see
 const handlers = {};
 const on = (name) => (fn) => (handlers[name] ||= []).push(fn);
 const emit = (name, ...args) => {
@@ -27,6 +28,8 @@ Date.now = () => clock;
 let sensing = false;
 let waiting = null; // a scene picked while the app is still learning
 let shared = null;
+let source = 'person'; // or 'camera'
+let camera = null; // your own, while it's on
 let claude = { label: 'in this demo', home: 'demo', connected: true };
 let assistants = [{ id: 'claude', name: 'Claude Code', createdAt: new Date().toISOString(), lastReadAt: null }];
 
@@ -35,6 +38,12 @@ window.unspoken = {
   markOnboarded: async () => {},
 
   startSensing: async () => {
+    if (source === 'camera') {
+      camera ||= await openCamera();
+      sensing = true;
+      signal('camera', { label: 'Your camera', reads: 'blink rate' });
+      return;
+    }
     sensing = true;
     person.face = null;
     person.scene = 'quiet';
@@ -42,6 +51,8 @@ window.unspoken = {
   },
   stopSensing: async () => {
     sensing = false;
+    camera?.stop();
+    camera = null;
   },
   // Same rule as main.js: the local numbers are dropped before anything is shared.
   publishState: ({ local, ...labels }) => {
@@ -86,10 +97,36 @@ window.unspoken = {
   pill: () => {},
 };
 
+// Face tracking is a few megabytes, so it only loads when someone asks for their camera.
+const openCamera = async () => (await import('./camera.js')).openCamera({ signal, frame: (picture) => emit('frame', picture) });
+
+/** Starts the app afresh on another source, so it learns that person's usual from nothing. */
+async function watch(next, opened = null) {
+  emit('command', { type: 'pause' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  source = next;
+  camera = opened;
+  window.unspoken.noPulse = next === 'camera';
+  window.unspoken.baselineMs = next === 'camera' ? CAMERA_LEARNS_MS : undefined;
+  emit('command', { type: 'resume' });
+}
+
 /** What the page around the window uses. */
 window.unspokenDemo = {
-  setScene(name) {
+  /** Asks for your camera. Throws, with a sentence for the page to show, if it can't have it. */
+  async useCamera() {
+    await watch('camera', await openCamera());
+  },
+  source: () => source,
+  /** Beats a minute for the page's own glow. Nothing to go on with your camera, so a resting one. */
+  pulse: () => (source === 'camera' ? 64 : SCENES[person.scene].pulse),
+  async setScene(name) {
     if (!SCENES[name]) return;
+    if (source === 'camera') {
+      waiting = name;
+      await watch('person');
+      return;
+    }
     if (!sensing) {
       emit('command', { type: 'resume' });
       waiting = name;
@@ -112,6 +149,11 @@ window.unspokenDemo = {
 let ticked = performance.now();
 setInterval(() => {
   const now = performance.now();
+  if (source === 'camera') {
+    clock += now - ticked;
+    ticked = now;
+    return;
+  }
   const { speed } = SCENES[person.scene];
   carry += (Math.min(now - ticked, CATCH_UP_MS) / 1000) * speed;
   ticked = now;
@@ -119,18 +161,18 @@ setInterval(() => {
     carry -= 1;
     clock += 1000;
     if (sensing) {
-      person.step((name, value) => {
-        if (name === 'blink') sketch.blink();
-        if (name === 'talking') sketch.talking = value;
-        signal(name, value);
-      });
+      person.step(signal);
     }
   }
 }, STEP_MS);
 
+let shown = false;
 setInterval(() => {
   // A stalled camera keeps showing its last picture.
-  if (sensing && person.scene !== 'stall') emit('frame', sketch.draw(person));
+  if (sensing && source === 'person' && picture.ready && (person.scene !== 'stall' || !shown)) {
+    emit('frame', picture.draw(person.scene));
+    shown = true;
+  }
 }, FRAME_MS);
 
 // Start watching straight away, as if someone had pressed Start sensing.

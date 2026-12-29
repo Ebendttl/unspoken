@@ -4,26 +4,28 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Unspoken: your AI hears what you don't say</title>
-    <meta name="description" content="A desktop app that turns a few camera signals into plain words, and shares only the words with your AI assistant. Try the real app window here, on a simulated person." />
+    <meta name="description" content="A desktop app that turns a few camera signals into plain words, and shares only the words with your AI assistant. Try the real app window here." />
     <meta property="og:title" content="Unspoken" />
-    <meta property="og:description" content="Your AI hears what you don't say. Try it in your browser, no camera needed." />
+    <meta property="og:description" content="Your AI hears what you don't say. Try it in your browser, with your own camera or a simulated person." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://unspoken-mcp.vercel.app/" />
     <meta property="og:image" content="https://unspoken-mcp.vercel.app/social.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#1e1915" />
     <link rel="icon" href="/icon.png" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/site.css" />
   </head>
-  <body>
+  <body id="top">
     <a class="skip" href="#try">Skip to the demo</a>
     <header class="top">
-      <a class="brand" href="/"><img src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
+      <a class="brand" href="/"><img class="mark" src="/mark.svg" alt="" width="52" height="18" />Unspoken</a>
       <nav aria-label="Main">
         <a href="/guide/">Test guide</a>
         <a href="/demo/">Film</a>
         <a href="https://github.com/Ebendttl/unspoken">GitHub</a>
       </nav>
+      <div class="theme"></div>
     </header>
 
     <main>
@@ -34,8 +36,12 @@
 
       <section class="try" id="try" aria-label="Try Unspoken">
         <div class="scenes">
-          <p id="scenes-label">This is the real app window, watching a simulated person. Your camera isn't used. Pick a moment:</p>
-          <div class="choices" role="radiogroup" aria-labelledby="scenes-label">
+          <p>This is the real app window. Let it watch you, or pick a moment for the simulated person.</p>
+          <div class="yours">
+            <button id="camera" class="button" type="button">Use my camera</button>
+            <p id="camera-note" class="note" role="status">Video is read inside this tab and never uploaded. It sees blinking, talking and whether you're there. Pulse needs the desktop app, because Presage's sensor doesn't run in browsers.</p>
+          </div>
+          <div class="choices" role="radiogroup" aria-label="A moment for the simulated person">
             <label><input type="radio" name="scene" value="quiet" checked /><span>Working quietly</span></label>
             <label><input type="radio" name="scene" value="call" /><span>On a call</span></label>
             <label><input type="radio" name="scene" value="away" /><span>Stepped away</span></label>
@@ -44,14 +50,14 @@
             <label><input type="radio" name="scene" value="stall" /><span>Camera stalls</span></label>
           </div>
         </div>
-        <iframe id="window" class="window" src="/app/" title="The Unspoken app window, running on a simulated person"></iframe>
+        <iframe id="window" class="window" src="/app/" allow="camera" title="The Unspoken app window"></iframe>
 
         <div class="sides">
           <section class="reply" aria-labelledby="reply-title">
             <h2 id="reply-title">How an answer changes</h2>
             <p class="asked">You ask: “The build still fails. What now?”</p>
             <blockquote id="reply" aria-live="polite">Unspoken is learning what's usual for this person first. It takes about eight seconds here, and 90 with a real camera.</blockquote>
-            <p class="note">These replies are written by hand to show the idea. What a real assistant says is up to the assistant.</p>
+            <p class="note">These replies are written by hand to show the idea. What a real assistant says is up to the assistant. The simulated person was made with AI and doesn't exist.</p>
           </section>
           <section class="given" aria-labelledby="given-title">
             <div class="given-head">
@@ -78,21 +84,20 @@
 
       <section class="own">
         <div>
-          <h2>Run it on your own camera</h2>
-          <p>You need Node.js 20 or newer, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video and numbers stay on your computer.</p>
+          <h2>Get the whole app, pulse included</h2>
+          <p>The desktop app reads your pulse through Presage, and connects to a real AI assistant. You need Node.js 20 or newer, a webcam and a free <a href="https://physiology.presagetech.com/auth/register">Presage API key</a>. Video and numbers stay on your computer.</p>
           <p><a class="button" href="/guide/#desktop">Follow the setup steps</a></p>
         </div>
         <pre tabindex="0">git clone https://github.com/Ebendttl/unspoken
 cd unspoken
 npm install
-cp .env.example .env    # add your Presage key
+cp .env.example .env
+# paste your Presage key into .env, then:
 npm start</pre>
       </section>
     </main>
 
-    <footer>
-      <p>Built by <a href="https://akinseinde.netlify.app/">Ebenezer Akinseinde</a> with the <a href="https://smartspectra.presagetech.com/">Presage SmartSpectra SDK</a>. The code is MIT licensed.</p>
-    </footer>
+    <!-- footer -->
     <script src="/site.js"></script>
   </body>
 </html>
