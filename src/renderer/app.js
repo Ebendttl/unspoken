@@ -25,7 +25,6 @@ signals.on('blink', () => {
   aura.blink();
 });
 signals.on('talking', (detected) => engine?.talk(detected));
-signals.on('expression', ({ type, confidence }) => engine?.expression(type, confidence));
 signals.on('face', (present) => engine?.face(present));
 signals.on('hint', (hint) => {
   $('hint').textContent = hint;

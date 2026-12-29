@@ -250,7 +250,7 @@ app.whenReady().then(async () => {
   });
 
   const signals = new NativeSignals();
-  for (const name of ['pulse', 'hrv', 'blink', 'talking', 'expression', 'face', 'hint', 'camera', 'fps', 'error']) {
+  for (const name of ['pulse', 'hrv', 'blink', 'talking', 'face', 'hint', 'camera', 'fps', 'error']) {
     signals.on(name, (payload) => {
       send('unspoken:signal', name, payload);
       if (name !== 'camera' && name !== 'fps') record(name, payload ?? true);

@@ -102,18 +102,6 @@ test('a blink surge that lasts ten minutes reads as tired, not strained', () => 
   assert.equal(state.strain, 'low');
 });
 
-test('expressions do not change the state', () => {
-  const engine = new StateEngine(T0);
-  let t = settled(engine, T0, BASELINE_MS + 1000);
-  for (const end = t + 30_000; t < end; t += 1000) {
-    engine.frames(30, t);
-    engine.face(true, t);
-    engine.pulse(70, t);
-    engine.expression(7, 0.9, t); // "sad", confidently
-  }
-  assert.equal(engine.snapshot(t).state.strain, 'low');
-});
-
 test('implausible pulse readings are ignored', () => {
   const engine = new StateEngine(T0);
   let t = settled(engine, T0, BASELINE_MS + 1000);

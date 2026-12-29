@@ -3,7 +3,7 @@
  * (see native-signals.js); this relays its events and draws the preview frames.
  *
  * Events: pulse(bpm), hrv({ rmssd, baevsky }), blink(), talking(bool),
- * expression({ type, confidence }), face(bool), hint(text), camera({ width, height } or { label }),
+ * face(bool), hint(text), camera({ width, height } or { label }),
  * fps(framesPerSecond), error({ code, message, retryable })
  */
 export class Signals {

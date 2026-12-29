@@ -5,7 +5,7 @@
 // here and the window only gets signals and a small preview image.
 //
 // Events: pulse(bpm), hrv({ rmssd, baevsky }), blink(), talking(bool),
-// expression({ type, confidence }), face(bool), hint(text), camera({ width, height }),
+// face(bool), hint(text), camera({ width, height }),
 // fps(framesPerSecond), frame({ width, height, data }), error({ code, message, retryable })
 const { EventEmitter } = require('node:events');
 const { SmartSpectraSDK, CameraSelection, MetricType, ValidationCode, cardioMetrics } = require('@smartspectra/node-sdk');
@@ -19,9 +19,6 @@ const PREVIEW_INTERVAL_MS = 66; // ~15 fps is smooth for a preview; the SDK stil
 const IGNORED_HINTS = new Set([ValidationCode.kChestNotVisible]);
 
 const last = (list) => (list && list.length ? list[list.length - 1] : null);
-
-// Some payloads report confidence as 0-1, others as 0-100.
-const unit = (confidence) => (confidence > 1 ? confidence / 100 : confidence || 0);
 
 /**
  * Downscale an RGB/BGR(A) frame to an RGBA preview, averaging a 2×2 block of source
@@ -73,7 +70,7 @@ class NativeSignals extends EventEmitter {
       apiKey,
       // Nothing about the session leaves the machine through SDK telemetry.
       enableTelemetry: false,
-      requestedMetrics: [...cardioMetrics, MetricType.BLINKING, MetricType.TALKING, MetricType.EXPRESSIONS],
+      requestedMetrics: [...cardioMetrics, MetricType.BLINKING, MetricType.TALKING],
     });
     this.sdk = sdk;
 
@@ -118,10 +115,6 @@ class NativeSignals extends EventEmitter {
 
     const talking = last(metrics.face?.talking);
     if (talking) this.emit('talking', Boolean(talking.detected));
-
-    const scores = last(metrics.face?.expression)?.scores || [];
-    const top = scores.reduce((best, s) => (unit(s.confidence) > unit(best?.confidence) ? s : best), null);
-    if (top) this.emit('expression', { type: top.type, confidence: unit(top.confidence) });
   }
 
   async stop() {

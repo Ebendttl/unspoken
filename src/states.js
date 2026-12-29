@@ -76,13 +76,6 @@ export class StateEngine {
     this.talking.push({ t, value: detected });
   }
 
-  /**
-   * Facial expressions are accepted but not used: in the recorded session the top
-   * expression changed almost every frame across all eight types at 60-77% confidence,
-   * so it reads as noise on an ordinary webcam.
-   */
-  expression() {}
-
   /** Frames the SDK processed in the last second. Expected about once a second. */
   frames(fps, t = Date.now()) {
     this.fps = fps;
