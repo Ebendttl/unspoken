@@ -20,17 +20,24 @@ Call get_user_state at the start of a task, before you ask the user a question, 
 
 These are rough, non-medical signals. Never diagnose, never comment on their body or health, and don't mention the camera unless they bring it up.`;
 
+const MAX_BODY = 1_000_000; // characters; MCP requests and hook payloads are far smaller
+
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
+    req.setEncoding('utf8');
     req.on('data', (chunk) => {
+      if (data.length > MAX_BODY) return; // already refused; let the rest drain unread
       data += chunk;
+      if (data.length > MAX_BODY) reject(httpError(413, 'That request is too large.'));
     });
     req.on('end', () => {
       try {
         resolve(data ? JSON.parse(data) : undefined);
-      } catch (err) {
-        reject(err);
+      } catch {
+        reject(httpError(400, 'The request body is not valid JSON.'));
       }
     });
     req.on('error', reject);
@@ -117,9 +124,10 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
     const client = bearer ? authorize(bearer) : null;
     if (!client) return deny(401, 'Missing or revoked Unspoken token.');
 
-    const url = new URL(req.url, `http://${req.headers.host}`);
+    // Only the path matters, so the Host header is never parsed: a malformed one would throw.
+    const pathname = req.url.split('?')[0];
 
-    if (url.pathname === '/state' && req.method === 'GET') {
+    if (pathname === '/state' && req.method === 'GET') {
       const state = getState();
       onAccess({ client, tool: 'state', shared: state.summary });
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -127,7 +135,7 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
     }
 
     // Claude Code HTTP hook (UserPromptSubmit): adds the user's state to each prompt.
-    if (url.pathname === '/hook' && req.method === 'POST') {
+    if (pathname === '/hook' && req.method === 'POST') {
       await readBody(req).catch(() => undefined);
       const context = hookContext(getState());
       if (context) onAccess({ client, tool: 'hook', shared: getState().summary });
@@ -137,7 +145,7 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
       );
     }
 
-    if (url.pathname === '/mcp') {
+    if (pathname === '/mcp') {
       if (req.method !== 'POST') return deny(405, 'This server is stateless; use POST.');
       try {
         const body = await readBody(req);
@@ -150,7 +158,7 @@ function startServer({ getState, authorize, onAccess, host = '127.0.0.1', port =
         await mcp.connect(transport);
         await transport.handleRequest(req, res, body);
       } catch (err) {
-        if (!res.headersSent) deny(500, err.message);
+        if (!res.headersSent) deny(err.status || 500, err.message);
       }
       return;
     }

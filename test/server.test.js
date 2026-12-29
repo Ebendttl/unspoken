@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { createRequire } from 'node:module';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -113,4 +114,42 @@ test('the hook adds nothing while there is no clear reading', () => {
   const { hookContext } = require('../server.js');
   assert.equal(hookContext({ sensing: true, state: { signal: 'lost', learning: false }, summary: 'x', guidance: 'y' }), null);
   assert.match(hookContext({ sensing: true, state: { signal: 'good', learning: false }, summary: 'x', guidance: 'y' }), /Unspoken/);
+});
+
+/** Sends exactly these bytes and returns the status line, for requests fetch() refuses to make. */
+function raw(text) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(server.address().port, '127.0.0.1', () => socket.write(text));
+    let data = '';
+    socket.setTimeout(3000, () => socket.destroy(new Error('no answer')));
+    socket.on('data', (chunk) => {
+      data += chunk;
+      socket.end();
+    });
+    socket.on('close', () => resolve(data.split('\r\n')[0]));
+    socket.on('error', reject);
+  });
+}
+
+test('a malformed Host header is answered, not crashed on', async () => {
+  const status = await raw(`GET /state HTTP/1.1\r\nHost: a b[\r\nAuthorization: Bearer ${TOKEN}\r\n\r\n`);
+  assert.match(status, /^HTTP\/1\.1 200/);
+});
+
+test('a request body over the limit is refused', async () => {
+  const res = await fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ padding: 'x'.repeat(2_000_000) }),
+  });
+  assert.equal(res.status, 413);
+});
+
+test('a body that is not JSON is a client error', async () => {
+  const res = await fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: '{not json',
+  });
+  assert.equal(res.status, 400);
 });
