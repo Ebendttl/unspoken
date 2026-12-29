@@ -12,7 +12,7 @@
 // face(bool), hint(text), reading(bool), camera({ width, height }),
 // fps(framesPerSecond), frame({ width, height, data }), error({ code, message, retryable })
 const { EventEmitter } = require('node:events');
-const { SmartSpectraSDK, CameraSelection, MetricType, ValidationCode, SmartSpectraErrorCode, cardioMetrics } = require('@smartspectra/node-sdk');
+const { SmartSpectraSDK, CameraSelection, MetricType, ValidationCode, SmartSpectraErrorCode } = require('@smartspectra/node-sdk');
 const { decodeMetrics } = require('@smartspectra/node-sdk/messages');
 
 const CAPTURE = { width: 1280, height: 720, fps: 30 };
@@ -23,7 +23,9 @@ const PREVIEW_INTERVAL_MS = 66; // ~15 fps is smooth for a preview; the SDK stil
 const IGNORED_HINTS = new Set([ValidationCode.kChestNotVisible]);
 
 const STALL_MS = 20_000; // a face in view and nothing read from it for this long means the SDK has stopped
-const RETRY_MS = [3_000, 10_000, 30_000];
+// Every start downloads Presage's models again (10 to 30 MB), so there are only a few tries, further and further apart.
+const RETRY_MS = [5_000, 15_000, 45_000, 90_000];
+const GAVE_UP = 'Presage can\'t finish loading on this internet connection. Move closer to your router, use its 5 GHz network or a phone hotspot, then press Start sensing.';
 const OFFLINE = 'The internet connection dropped and Presage stopped reading. Starting it again.';
 const STALLED = 'Presage stopped reading. Starting it again.';
 
@@ -59,6 +61,59 @@ function toPreview(buf, width, height, stride, pixelFormat) {
   return { width: outW, height: outH, data };
 }
 
+/**
+ * UNSPOKEN_LOG=1 (npm run dev) prints what SmartSpectra is doing every five seconds, including
+ * the pulse readings it isn't sure of, which the app itself never uses. Numbers only, no pictures.
+ */
+class ReadingLog {
+  constructor() {
+    this.started = Date.now();
+    this.clear = Date.now();
+    this.pulses = { seen: 0, stable: 0, last: null };
+    this.blinks = 0;
+    this.code = null;
+    this.light = null;
+    this.fps = 0;
+    this.timer = setInterval(() => this.print(), 5000);
+  }
+
+  placement(code) {
+    if (code !== this.code && !(code === ValidationCode.kOk || IGNORED_HINTS.has(code))) this.clear = null;
+    else if (this.clear == null && (code === ValidationCode.kOk || IGNORED_HINTS.has(code))) this.clear = Date.now();
+    this.code = code;
+  }
+
+  metrics(metrics) {
+    for (const p of metrics.cardio?.pulseRate || []) {
+      this.pulses.seen += 1;
+      if (p.stable) this.pulses.stable += 1;
+      this.pulses.last = p;
+    }
+  }
+
+  picture({ data }) {
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4 * 97) {
+      sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+      n += 1;
+    }
+    this.light = Math.round(sum / n);
+  }
+
+  print() {
+    const { seen, stable, last: p } = this.pulses;
+    const name = Object.keys(ValidationCode).find((k) => ValidationCode[k] === this.code) || 'none yet';
+    const still = this.clear == null ? 0 : Math.round((Date.now() - this.clear) / 1000);
+    const pulse = p ? `${Math.round(p.value)} bpm, confidence ${(p.confidence ?? 0).toFixed(2)}, ${p.stable ? 'stable' : 'not stable'}` : 'none';
+    console.log(`[reading] ${Math.round((Date.now() - this.started) / 1000)}s  fps ${this.fps}  light ${this.light}/255  view ${name.slice(1)} for ${still}s  blinks ${this.blinks}  pulse ${pulse} (${stable} stable of ${seen})`);
+  }
+
+  stop() {
+    clearInterval(this.timer);
+  }
+}
+
 class NativeSignals extends EventEmitter {
   constructor({ create = (options) => new SmartSpectraSDK(options) } = {}) {
     super();
@@ -88,7 +143,9 @@ class NativeSignals extends EventEmitter {
       throw err;
     }
     this.emit('camera', { width: CAPTURE.width, height: CAPTURE.height });
+    if (process.env.UNSPOKEN_LOG) this.log = new ReadingLog();
     this.fpsTimer = setInterval(() => {
+      if (this.log) this.log.fps = this.frames;
       this.emit('fps', this.frames);
       this.frames = 0;
       if (this.sdk && this.waitingSince != null && Date.now() - this.waitingSince > STALL_MS) this.reopen(STALLED);
@@ -106,7 +163,11 @@ class NativeSignals extends EventEmitter {
   async reopen(hint) {
     if (!this.running || this.retryTimer) return;
     this.setReading(false, hint);
-    const wait = RETRY_MS[Math.min(this.tries, RETRY_MS.length - 1)];
+    if (this.tries >= RETRY_MS.length) {
+      this.emit('error', { code: SmartSpectraErrorCode.kNetworkError, message: GAVE_UP, retryable: false });
+      return;
+    }
+    const wait = RETRY_MS[this.tries];
     this.tries += 1;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -126,13 +187,14 @@ class NativeSignals extends EventEmitter {
       apiKey: this.apiKey,
       // Nothing about the session leaves the machine through SDK telemetry.
       enableTelemetry: false,
-      requestedMetrics: [...cardioMetrics, MetricType.BLINKING, MetricType.TALKING],
+      requestedMetrics: [MetricType.PULSE_RATE, MetricType.HRV, MetricType.BLINKING, MetricType.TALKING],
     });
     this.sdk = sdk;
 
     sdk.on('validationStatus', (code, _timestampUs, hint) => {
       if (sdk !== this.sdk) return;
       const face = code !== ValidationCode.kNoFaceFound;
+      this.log?.placement(code);
       const placed = code === ValidationCode.kOk || IGNORED_HINTS.has(code);
       // Nothing is read from someone looking away or out of view, so only a good view counts as waiting.
       if (!placed) this.waitingSince = null;
@@ -146,8 +208,11 @@ class NativeSignals extends EventEmitter {
     });
     sdk.on('error', (code, message, retryable) => {
       if (sdk !== this.sdk) return;
-      if (retryable) this.reopen(code === SmartSpectraErrorCode.kNetworkError ? OFFLINE : STALLED);
-      this.emit('error', { code, message, retryable });
+      if (this.log) console.log(`[reading] error ${code}: ${message}`);
+      // Presage asks apps not to restart by themselves after a slow camera, so that one waits for the user.
+      const again = retryable && code !== SmartSpectraErrorCode.kSustainedLowFrameRate;
+      if (again) this.reopen(code === SmartSpectraErrorCode.kNetworkError ? OFFLINE : STALLED);
+      this.emit('error', { code, message, retryable: again });
     });
     sdk.on('frameSentThrough', (sent) => {
       if (sent) this.frames += 1;
@@ -156,7 +221,9 @@ class NativeSignals extends EventEmitter {
       const now = Date.now();
       if (now - this.lastPreview < PREVIEW_INTERVAL_MS) return;
       this.lastPreview = now;
-      this.emit('frame', toPreview(buf, width, height, stride, pixelFormat));
+      const picture = toPreview(buf, width, height, stride, pixelFormat);
+      this.log?.picture(picture);
+      this.emit('frame', picture);
     });
 
     sdk.useCamera(CameraSelection.default, CAPTURE);
@@ -165,18 +232,22 @@ class NativeSignals extends EventEmitter {
 
   handleMetrics(metrics) {
     if (this.waitingSince != null) this.waitingSince = Date.now();
-    this.tries = 0;
     this.setReading(true);
+    this.log?.metrics(metrics);
 
     // `stable` means the reading meets the SDK's accuracy bar.
     const pulse = last(metrics.cardio?.pulseRate);
+    if (pulse) this.tries = 0; // everything has loaded, so the connection is good enough
     if (pulse?.stable && pulse.value > 0) this.emit('pulse', pulse.value);
 
     const hrv = last(metrics.cardio?.hrv);
     if (hrv?.stable) this.emit('hrv', { rmssd: hrv.rmssd, baevsky: hrv.baevsky });
 
     for (const status of metrics.face?.blinking || []) {
-      if (status.detected && !this.eyesClosed) this.emit('blink');
+      if (status.detected && !this.eyesClosed) {
+        if (this.log) this.log.blinks += 1;
+        this.emit('blink');
+      }
       this.eyesClosed = Boolean(status.detected);
     }
 
@@ -188,6 +259,8 @@ class NativeSignals extends EventEmitter {
     this.running = false;
     clearInterval(this.fpsTimer);
     clearTimeout(this.retryTimer);
+    this.log?.stop();
+    this.log = null;
     this.fpsTimer = null;
     this.retryTimer = null;
     this.reading = true;

@@ -42,8 +42,8 @@ signals.on('fps', (fps) => {
 });
 signals.on('error', ({ message, retryable }) => {
   if (!retryable) {
-    $('hint').textContent = `SmartSpectra stopped: ${message}`;
     stopSensing();
+    $('hint').textContent = message;
   }
 });
 
@@ -322,7 +322,7 @@ function why(s, local, overridden, hint) {
     parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);
   }
   if (s.strain != null && !s.away && !parts.length && local.pulse == null && !window.unspoken.noPulse) {
-    return 'Going by your blinks for now. For a pulse too, sit still for a moment with light on your face.';
+    return 'Going by your blinks for now. Your pulse takes a minute or more to start: Presage downloads its sensor first, then needs you still, with light on your face.';
   }
   if (s.strain == null && !s.away) parts.push(`no steady pulse reading yet${hint ? ` (${hint.replace(/\.$/, '').toLowerCase()})` : ''}`);
   if (s.fatigue === 'elevated' && local.blinkRate && local.baselineBlinkRate) parts.push(`${round(local.blinkRate)} blinks a minute, your usual ${round(local.baselineBlinkRate)}`);

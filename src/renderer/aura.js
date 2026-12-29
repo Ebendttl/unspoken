@@ -131,7 +131,11 @@ export class Aura {
     }
     this.ripples = this.ripples.filter((r) => now - r.born < 3200);
 
-    this.draw(now, pulse, still);
+    // Thirty pictures a second is plenty for a glow, and leaves the processor to the camera.
+    if (!this.drawnAt || now - this.drawnAt >= 30) {
+      this.drawnAt = now;
+      this.draw(now, pulse, still);
+    }
     requestAnimationFrame((t) => this.frame(t));
   }
 

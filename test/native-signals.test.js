@@ -41,7 +41,7 @@ test('a dropped connection stops the readings, says why, and is tried again', as
   assert.equal(made[0].destroyed, true);
   assert.deepEqual(seen.filter(([name]) => name === 'reading'), [['reading', false]]);
   assert.match(seen.at(-1)[1], /internet connection dropped/);
-  t.mock.timers.tick(3_000);
+  t.mock.timers.tick(5_000);
   assert.equal(made.length, 2);
   signals.handleMetrics({});
   assert.deepEqual(seen.filter(([name]) => name === 'reading').at(-1), ['reading', true]);
@@ -72,4 +72,31 @@ test('turning sensing off while it waits to reconnect keeps the camera off', asy
   t.mock.timers.tick(60_000);
   assert.equal(made.length, 1);
   assert.equal(signals.running, false);
+});
+
+test('it stops trying after a few failures, instead of downloading the models for ever', async (t) => {
+  const { signals, made } = setup(t);
+  const errors = [];
+  signals.on('error', (e) => errors.push(e));
+  for (let i = 0; i < 8; i++) {
+    made.at(-1).emit('error', 5, 'A network error occurred.', true);
+    await settle();
+    t.mock.timers.tick(100_000);
+    await settle();
+  }
+  assert.equal(made.length, 5);
+  assert.match(errors.find((e) => !e.retryable).message, /5 GHz/);
+  await signals.stop();
+});
+
+test('a slow camera waits for you to start it again, as Presage asks', async (t) => {
+  const { signals, made } = setup(t);
+  const errors = [];
+  signals.on('error', (e) => errors.push(e));
+  made[0].emit('error', 14, 'The frame rate stayed too low.', true);
+  await settle();
+  t.mock.timers.tick(200_000);
+  assert.equal(made.length, 1);
+  assert.equal(errors[0].retryable, false);
+  await signals.stop();
 });
