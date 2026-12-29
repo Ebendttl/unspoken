@@ -1,0 +1,79 @@
+@import '@fontsource/spectral/300.css';
+@import '@fontsource/spectral/300-italic.css';
+@import '@fontsource-variable/schibsted-grotesk';
+
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: #1e1915;
+  color: #f0e7d9;
+}
+
+#say {
+  position: absolute;
+  inset: 0 48px auto;
+  margin: 0;
+  height: 84px;
+  font: 300 31px/84px 'Spectral', serif;
+}
+
+#say[data-reply='true'] {
+  font-style: italic;
+  color: #e9a86b;
+}
+
+#app {
+  position: absolute;
+  inset: 84px 0 0;
+  width: 1280px;
+  height: 636px;
+  border: 0;
+  border-top: 1px solid #3a3129;
+}
+
+#card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 0 130px;
+  background: radial-gradient(circle at 78% 38%, rgba(233, 168, 107, 0.26), rgba(169, 194, 160, 0.06) 34%, transparent 58%), #1e1915;
+}
+
+#card svg {
+  display: none;
+  height: 74px;
+  margin-bottom: 26px;
+}
+
+#words {
+  margin: 0;
+  max-width: 15em;
+  font: 300 66px/1.12 'Spectral', serif;
+  letter-spacing: -0.02em;
+}
+
+#words span {
+  display: inline-block;
+  white-space: pre;
+}
+
+#small {
+  margin: 22px 0 0;
+  font: 400 24px/1.4 'Schibsted Grotesk Variable', sans-serif;
+  color: #b3a797;
+}
+
+#note {
+  margin: 64px 0 0;
+  font: 400 19px/1.4 'Schibsted Grotesk Variable', sans-serif;
+  color: #b3a797;
+}
+
+#dark {
+  position: absolute;
+  inset: 0;
+  background: #1e1915;
+}
