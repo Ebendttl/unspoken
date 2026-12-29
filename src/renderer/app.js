@@ -1,5 +1,5 @@
 import { Signals } from '../signals.js';
-import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance } from '../states.js';
+import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance, words } from '../states.js';
 import { Aura } from './aura.js';
 
 const $ = (id) => document.getElementById(id);
@@ -326,21 +326,22 @@ function why(s, local, overridden, hint) {
   return parts.length ? `Why: ${parts.join('; ')}.` : '';
 }
 
-function setWord(id, text, tone) {
-  const el = $(id);
-  el.textContent = text;
-  if (tone) el.dataset.tone = tone;
-  else delete el.dataset.tone;
-}
-
 function renderWords(s) {
-  const known = s && !s.learning && s.signal !== 'lost';
-  setWord('word-present', known && s.away ? 'away' : 'present', known ? (s.away ? 'dusk' : 'sage') : null);
-  setWord('word-call', known && s.onCall ? 'on a call' : 'free', known && s.onCall ? 'lamp' : null);
-  const strain = { low: ['steady', 'sage'], elevated: ['strained', 'lamp'], high: ['very strained', 'ember'] }[known ? s.strain : 'low'];
-  setWord('word-strain', strain ? strain[0] : 'strain unclear', known && strain ? strain[1] : null);
-  const fatigue = known ? s.fatigue : 'low';
-  setWord('word-tired', fatigue === 'elevated' ? 'tired' : fatigue == null ? 'rest unclear' : 'rested', known && fatigue === 'elevated' ? 'dusk' : null);
+  const row = $('words');
+  const next = words(s);
+  // Only touch the page when the words change, so screen readers aren't told every second.
+  const key = JSON.stringify(next);
+  if (row.dataset.key === key) return;
+  row.dataset.key = key;
+  row.replaceChildren(
+    ...next.map(({ text, tone }) => {
+      const el = document.createElement('span');
+      el.className = 'word';
+      el.textContent = text;
+      if (tone) el.dataset.tone = tone;
+      return el;
+    }),
+  );
 }
 
 /** "Sensing", plus how old the last clear reading is once it's more than a few seconds. */

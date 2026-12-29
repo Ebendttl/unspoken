@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance } from '../src/states.js';
+import { StateEngine, BASELINE_MS, MIN_FPS, describe, guidance, words } from '../src/states.js';
 
 const T0 = 1_000_000;
 
@@ -218,4 +218,14 @@ test('what assistants read never names a body signal', () => {
   for (const state of [{ ...base, fatigue: 'elevated' }, { ...base, strain: 'high' }, { ...base, strain: null }, { ...base, fatigue: null }]) {
     assert.doesNotMatch(`${describe(state)} ${guidance(state)}`, /blink|pulse|heart|breath|\d/i);
   }
+});
+
+test('the window claims nothing about you while it is paused, learning or can\'t see you', () => {
+  const settled = { signal: 'good', present: true, away: false, onCall: false, strain: 'low', fatigue: 'low', focused: true, learning: false };
+  assert.deepEqual(words(null), []);
+  assert.deepEqual(words({ ...settled, learning: true }), []);
+  assert.deepEqual(words({ signal: 'lost', present: null, away: null, onCall: null, strain: null, fatigue: null, focused: false, learning: false }), []);
+  assert.deepEqual(words({ ...settled, away: true, present: false }).map((w) => w.text), ['away']);
+  assert.deepEqual(words(settled).map((w) => w.text), ['present', 'free', 'steady', 'rested']);
+  assert.deepEqual(words({ ...settled, onCall: true, strain: 'high', fatigue: null }).map((w) => w.text), ['present', 'on a call', 'very strained', 'rest unclear']);
 });

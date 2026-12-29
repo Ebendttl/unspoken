@@ -223,3 +223,17 @@ export function guidance(state) {
   if (!tips.length) tips.push('Work as normal.');
   return tips.join(' ');
 }
+
+/** The row of words under the headline, for the app's own window. Empty when nothing is known. */
+export function words(state) {
+  if (!state || state.learning || state.signal === 'lost') return [];
+  if (state.away) return [{ text: 'away', tone: 'dusk' }];
+  const strain = { low: { text: 'steady', tone: 'sage' }, elevated: { text: 'strained', tone: 'lamp' }, high: { text: 'very strained', tone: 'ember' } };
+  const tired = { low: { text: 'rested' }, elevated: { text: 'tired', tone: 'dusk' } };
+  return [
+    { text: 'present', tone: 'sage' },
+    state.onCall ? { text: 'on a call', tone: 'lamp' } : { text: 'free' },
+    strain[state.strain] || { text: 'strain unclear' },
+    tired[state.fatigue] || { text: 'rest unclear' },
+  ];
+}

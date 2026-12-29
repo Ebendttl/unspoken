@@ -246,6 +246,10 @@ body[data-platform='mac'] .bar {
   font-size: 16px;
 }
 
+.words:empty {
+  display: none;
+}
+
 .word {
   color: var(--ink-soft);
   transition: color 0.5s var(--ease);
